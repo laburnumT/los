@@ -7,6 +7,7 @@ target_include_directories(
   lib_headers
   INTERFACE
   include
+  arch/${LOS_ARCH}/include
 )
 
 add_subdirectory(elf)

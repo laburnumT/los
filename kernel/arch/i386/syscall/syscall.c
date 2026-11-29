@@ -1,5 +1,3 @@
-#include "syscall.h"
-
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -9,6 +7,8 @@
 #include <kernel/sched.h>
 #include <kernel/syscall.h>
 #include <kernel/timer.h>
+
+#include <los/syscall.h>
 
 #include "context.h"
 #include "gdt.h"
