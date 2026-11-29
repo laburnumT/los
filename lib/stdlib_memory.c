@@ -126,6 +126,14 @@ void *malloc(size_t size)
                 return _malloc(size, flags | MM_GP_USER);
 }
 
+void *calloc(size_t nmemb, size_t size)
+{
+        void *ret = malloc(nmemb * size);
+        if (ret)
+                memset(ret, 0, nmemb * size);
+        return ret;
+}
+
 // TODO(laburnumT): Don't find new space if current space can be expanded
 static void *_realloc(void *ptr, size_t size, enum mm_gp flags)
 {
