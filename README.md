@@ -5,6 +5,7 @@
 ### Prerequisites
 
 - cmake
+- genromfs
 - Cross compiler toolchain for target architecture that supports c23 at minimum
 
 One must pass the specific toolchain file to cmake using `-DCMAKE_TOOLCHAIN_FILE=`

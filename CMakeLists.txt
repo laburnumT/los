@@ -2,6 +2,11 @@ cmake_minimum_required(VERSION 3.20)
 
 set(CMAKE_TRY_COMPILE_TARGET_TYPE "STATIC_LIBRARY")
 set(ROOTFS_DIR "${CMAKE_BINARY_DIR}/rootfs")
+find_program(
+  GENROMFS
+  genromfs
+  REQUIRED
+)
 
 file(
   MAKE_DIRECTORY
@@ -21,6 +26,7 @@ project(
 
 add_compile_options(
   -std=gnu23
+  -fms-extensions
   -ggdb3
   -Wall
   -Wextra
@@ -50,8 +56,8 @@ add_custom_target(
 
 add_custom_command(
   OUTPUT ${CMAKE_BINARY_DIR}/root.romfs
-  COMMAND genromfs -d ${ROOTFS_DIR} -f ${CMAKE_BINARY_DIR}/root.romfs
   DEPENDS lsh
+  COMMAND ${GENROMFS} -d ${ROOTFS_DIR} -f ${CMAKE_BINARY_DIR}/root.romfs
 )
 
 add_custom_target(
