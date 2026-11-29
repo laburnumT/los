@@ -29,7 +29,6 @@ enum : uint16_t {
         MM_PAGE_SIZE = 0x1000,
 };
 
-
 struct mm_struct {
         uintptr_t cr3;
         struct page_directory_entry *pd;
@@ -46,5 +45,10 @@ void mm_get_page_info(void *addr);
 void mm_unmap_userspace(struct mm_struct *space);
 
 void mm_free_page(struct mm_struct *space, void *addr, uint8_t phys_alloc);
+
+size_t mm_memcpy(struct mm_struct *space, uintptr_t dest, const void *src,
+                 size_t size);
+
+extern struct mm_struct *kernel_address_space;
 
 #endif

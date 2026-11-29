@@ -1,5 +1,6 @@
 #include "mm.h"
 
+#include <_helper.h>
 #include <mm/mm.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -67,6 +68,7 @@ static struct mm_available_pages *available_pages = &available_pages_init;
 extern char scratch_space[4096 * MM_PAGES_INIT_SIZE];
 
 static struct mm_struct *active_address_space = &(struct mm_struct){};
+struct mm_struct *kernel_address_space        = nullptr;
 
 static struct page_table_entry create_pte(uintptr_t addr, uint8_t global,
                                           uint8_t attributes)
@@ -117,7 +119,7 @@ static size_t get_pde_index_from_address(uintptr_t addr)
 
 static size_t get_pte_index_from_address(uintptr_t addr)
 {
-        return addr >> (32 - 20) & 0x03FF;
+        return addr >> (32 - 20) & 0x3FF;
 }
 
 static struct page_table_entry *get_pte_from_address(uintptr_t addr)
@@ -503,6 +505,46 @@ void mm_unmap_userspace(struct mm_struct *space)
         mm_free_page_active(space->pd, 1);
 }
 
+size_t mm_memcpy(struct mm_struct *space, uintptr_t dest, const void *src,
+                 size_t size)
+{
+        if (!space || !src || !size)
+                return 0;
+        const unsigned char *s = src;
+        size_t cnt             = 0;
+        for (cnt = 0; cnt < size;) {
+                uintptr_t cur_dest = dest + cnt;
+                size_t pd_idx      = get_pde_index_from_address(cur_dest);
+                size_t pt_idx      = get_pte_index_from_address(cur_dest);
+                size_t page_offset = cur_dest & 0xFFF;
+
+                auto pde = space->pd + pd_idx;
+                if (!(pde->attributes & PTDE_PRESENT))
+                        return cnt;
+                uintptr_t pt_phys = pde->val & MM_ADDR_MASK;
+                struct page_table_entry *pt =
+                    mm_alloc_addr((void *)pt_phys, MM_GP_KERNEL | MM_GP_RW);
+                defer
+                {
+                        mm_free_page_active(pt, 1);
+                };
+                auto pte = pt + pt_idx;
+                if (!(pte->attributes & PTDE_PRESENT))
+                        return cnt;
+                size_t to_copy  = min(MM_PAGE_SIZE - page_offset, size - cnt);
+                uintptr_t pdest = (pte->val & MM_ADDR_MASK) + page_offset;
+                char *vdest =
+                    mm_alloc_addr((void *)pdest, MM_GP_KERNEL | MM_GP_RW);
+                defer
+                {
+                        mm_free_page_active(vdest, 1);
+                };
+                memcpy(vdest, s + cnt, to_copy);
+                cnt += to_copy;
+        }
+        return cnt;
+}
+
 void mm_init(void)
 {
         active_address_space->cr3 = get_cr3();
@@ -523,4 +565,5 @@ void mm_init(void)
                sizeof(available_pages_init) +
                    available_pages_init.size *
                        sizeof(*available_pages_init.addr));
+        kernel_address_space = active_address_space;
 }
