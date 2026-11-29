@@ -1,0 +1,66 @@
+#include <libelf.h>
+#include <stddef.h>
+#include <stdlib.h>
+
+#include <kernel/fs/vfs.h>
+#include <kernel/handle.h>
+#include <kernel/sched.h>
+
+#include <los/handle.h>
+#include <los/spawn.h>
+
+enum los_spawn_err spawn_process(const char *path, int argc, const char **argv,
+                                 size_t handle_cnt, const los_handle_t *handles,
+                                 los_handle_t *ret)
+{
+        auto current = sched_get_current();
+
+        struct vfs_file *fp;
+        if (vfs_open(current->cwd, path, &fp))
+                return LOS_SPAWN_ERR_EXEC_FILE;
+
+        unsigned char *file = malloc(fp->node->size);
+        if (!file) {
+                vfs_close(fp);
+                return LOS_SPAWN_ERR_NO_MEMORY;
+        }
+
+        defer
+        {
+                free(file);
+        };
+        if (vfs_read(fp, file, fp->node->size) < 0) {
+                vfs_close(fp);
+                return LOS_SPAWN_ERR_EXEC_FILE;
+        }
+
+        if (vfs_close(fp))
+                return LOS_SPAWN_ERR_EXEC_FILE;
+
+        struct libelf_state state;
+        if (libelf_load_elf(file, &state))
+                return LOS_SPAWN_ERR_EXEC_FILE;
+
+        auto new_process = sched_proc_ref(sched_create_process(path,
+                                                               argc,
+                                                               argv,
+                                                               &state,
+                                                               16834,
+                                                               1,
+                                                               current->cwd,
+                                                               handle_cnt,
+                                                               handles));
+        if (!new_process)
+                return LOS_SPAWN_ERR_PROCESS;
+
+        los_handle_t h = handle_create(
+            current->handle_table, LOS_HANDLE_TYPE_PROC, 0, new_process);
+        if (h == LOS_INVALID_HANDLE) {
+                sched_proc_unref(new_process);
+                return LOS_SPAWN_ERR_GENERIC;
+        }
+
+        sched_add_process(new_process);
+        *ret = h;
+        return LOS_SPAWN_ERR_OK;
+}

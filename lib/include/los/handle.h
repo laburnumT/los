@@ -12,6 +12,7 @@ enum : los_handle_t { LOS_INVALID_HANDLE = 0 };
 enum los_handle_type : uint8_t {
         LOS_HANDLE_TYPE_NONE,
         LOS_HANDLE_TYPE_FILE,
+        LOS_HANDLE_TYPE_PROC,
 };
 
 enum los_handle_err : uint32_t {
@@ -22,9 +23,16 @@ enum los_handle_err : uint32_t {
         LOS_HANDLE_ERR_TYPE,
 };
 
+struct los_handle_proc_info {
+        size_t pid;
+        uint8_t has_exited;
+        uint32_t exit_status;
+};
+
 struct los_handle_info {
         enum los_handle_type type;
         union {
+                struct los_handle_proc_info proc_info;
         };
 };
 

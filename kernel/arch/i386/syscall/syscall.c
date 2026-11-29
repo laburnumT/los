@@ -7,6 +7,7 @@
 #include <kernel/interrupt.h>
 #include <kernel/mm.h>
 #include <kernel/sched.h>
+#include <kernel/spawn.h>
 #include <kernel/syscall.h>
 #include <kernel/timer.h>
 
@@ -94,6 +95,18 @@ static uint32_t _file_open(uint32_t path, uint32_t flags, uint32_t handle,
         return 0;
 }
 
+static uint32_t _spawn(uint32_t path, uint32_t argc, uint32_t argv,
+                       uint32_t handle_cnt, uint32_t handles,
+                       uint32_t out_handle)
+{
+        return spawn_process((const char *)path,
+                             (int)argc,
+                             (const char **)argv,
+                             (size_t)handle_cnt,
+                             (const los_handle_t *)handles,
+                             (los_handle_t *)out_handle);
+}
+
 static uint32_t _handle_query(uint32_t handle, uint32_t out_info,
                               [[maybe_unused]] uint32_t arg3,
                               [[maybe_unused]] uint32_t arg4,
@@ -127,6 +140,7 @@ static uint32_t (*syscall_funcs[])(uint32_t arg1, uint32_t arg2, uint32_t arg3,
     [LOS_SYS_EXIT]           = _exit,
     [LOS_SYS_FILE_OPEN]      = _file_open,
     [LOS_SYS_READ_FROM_FILE] = _read_from_file,
+    [LOS_SYS_SPAWN]          = _spawn,
     [LOS_SYS_HANDLE_QUERY]   = _handle_query,
     [LOS_SYS_HANDLE_CLOSE]   = _handle_close,
 };

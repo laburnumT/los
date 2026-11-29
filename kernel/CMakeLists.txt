@@ -20,6 +20,7 @@ add_executable(
   kernel/kernel.c
   kernel/keyboard.c
   kernel/sched.c
+  kernel/spawn.c
 )
 
 target_link_options(

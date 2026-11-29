@@ -12,6 +12,7 @@ enum : uint32_t {
         LOS_SYS_EXIT,
         LOS_SYS_FILE_OPEN,
         LOS_SYS_READ_FROM_FILE,
+        LOS_SYS_SPAWN,
         LOS_SYS_HANDLE_QUERY,
         LOS_SYS_HANDLE_CLOSE,
 };
