@@ -20,6 +20,9 @@ static void handle_ref(struct los_kernel_handle *handle)
         switch (handle->type) {
         case LOS_HANDLE_TYPE_NONE:
                 break;
+        case LOS_HANDLE_TYPE_FILE:
+                vfs_file_ref(handle->object);
+                break;
         }
 }
 
@@ -30,6 +33,9 @@ static void handle_unref(struct los_kernel_handle *handle)
 
         switch (handle->type) {
         case LOS_HANDLE_TYPE_NONE:
+                break;
+        case LOS_HANDLE_TYPE_FILE:
+                vfs_file_unref(handle->object);
                 break;
         }
 }
@@ -42,6 +48,8 @@ handle_query_interal(const struct los_kernel_handle *h,
         switch (h->type) {
         case LOS_HANDLE_TYPE_NONE:
                 return LOS_HANDLE_ERR_INVALID_HANDLE;
+        case LOS_HANDLE_TYPE_FILE:
+                return LOS_HANDLE_ERR_TYPE;
         }
         return LOS_HANDLE_ERR_INVALID_HANDLE;
 }

@@ -1,19 +1,26 @@
 #include "stdio.h"
 
+#include <_helper.h>
 #include <ctype.h>
-#include <limits.h>
 #include <stdarg.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
+#include <types/file.h>
 
-#include "_helper.h"
+#include <los/handle.h>
+
+struct _FILE {
+        los_handle_t handle;
+};
 
 int k_putchar(int c);
 int k_getchar(void);
+los_handle_t k_fopen(const char *restrict filename, uint32_t rights);
 int c_putchar(int c);
 int c_getchar(void);
+los_handle_t c_fopen(const char *restrict filename, uint32_t rights);
 
 enum : uint8_t {
         FMT_LEFT_JUSTIFIED = 0x1 << 0,
@@ -227,8 +234,8 @@ static void rev_string(char *restrict buff, size_t len)
 // #define get_larger_type(t1, t2) \
 //         typeof(sizeof(t1) > sizeof(t2) ? (typeof(t1)){} : (typeof(t2)){})
 
-// #define int_or_larger(t)                                                       \
-//         typeof(is_signed_type(t) ? (get_larger_type(t, int)){}                 \
+// #define int_or_larger(t) \
+//         typeof(is_signed_type(t) ? (get_larger_type(t, int)){} \
 //                                  : (get_larger_type(t, unsigned int)){})
 
 #define stdio_get_larger_type(t1, t2)                                          \
@@ -474,4 +481,43 @@ int printf(const char *restrict format, ...)
         va_end(arg);
 
         return cnt;
+}
+
+FILE *fopen(const char *restrict filename, const char *restrict mode)
+{
+        if (!filename || !mode)
+                return nullptr;
+
+        uint32_t rights = 0;
+        for (size_t i = 0; mode[i]; ++i) {
+                if (mode[i] == 'r')
+                        rights |= 1;
+        }
+
+        los_handle_t h;
+
+        if (__is_defined(__is_libc))
+                h = c_fopen(filename, rights);
+        if (__is_defined(__is_libk))
+                h = k_fopen(filename, rights);
+
+        if (h == LOS_INVALID_HANDLE)
+                return nullptr;
+
+        struct _FILE *fp = malloc(sizeof(*fp));
+
+        fp->handle = h;
+
+        return fp;
+}
+
+int fclose(struct _FILE *stream)
+{
+        if (!stream)
+                return EOF;
+
+        los_handle_close(stream->handle);
+        stream->handle = LOS_INVALID_HANDLE;
+        free(stream);
+        return 0;
 }

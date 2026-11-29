@@ -17,6 +17,7 @@ add_library(
   libk
   handle.c
   k_handle.c
+  k_stdio.c
   stdio.c
   stdlib.c
   stdlib_memory.c

@@ -3,13 +3,17 @@ add_subdirectory(romfs)
 
 add_library(
   fs
-  INTERFACE
+  STATIC
+  file.c
 )
-
 
 target_link_libraries(
   fs
-  INTERFACE
+  PUBLIC
   vfs
   romfs
+  PRIVATE
+  kernel_headers
+  lib_headers
+  libelfk
 )

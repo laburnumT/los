@@ -2,6 +2,7 @@
 #include <stdint.h>
 #include <stdio.h>
 
+#include <kernel/fs/file.h>
 #include <kernel/handle.h>
 #include <kernel/interrupt.h>
 #include <kernel/mm.h>
@@ -9,6 +10,7 @@
 #include <kernel/syscall.h>
 #include <kernel/timer.h>
 
+#include <los/file.h>
 #include <los/handle.h>
 #include <los/syscall.h>
 
@@ -33,6 +35,14 @@ _read_char([[maybe_unused]] uint32_t arg1, [[maybe_unused]] uint32_t arg2,
            [[maybe_unused]] uint32_t arg5, [[maybe_unused]] uint32_t arg6)
 {
         return getchar();
+}
+
+static uint32_t _read_from_file(uint32_t handle, uint32_t buff, uint32_t count,
+                                [[maybe_unused]] uint32_t arg4,
+                                [[maybe_unused]] uint32_t arg5,
+                                [[maybe_unused]] uint32_t arg6)
+{
+        return file_read((los_handle_t)handle, (void *)buff, count);
 }
 
 static uint32_t _alloc(uint32_t cnt, uint32_t attributes,
@@ -73,6 +83,17 @@ static uint32_t _exit(uint32_t status, [[maybe_unused]] uint32_t arg2,
         return 0;
 }
 
+static uint32_t _file_open(uint32_t path, uint32_t flags, uint32_t handle,
+                           [[maybe_unused]] uint32_t arg4,
+                           [[maybe_unused]] uint32_t arg5,
+                           [[maybe_unused]] uint32_t arg6)
+{
+        file_open((const char *)(uintptr_t)path,
+                  (enum los_file_rights)flags,
+                  (los_handle_t *)(uintptr_t)handle);
+        return 0;
+}
+
 static uint32_t _handle_query(uint32_t handle, uint32_t out_info,
                               [[maybe_unused]] uint32_t arg3,
                               [[maybe_unused]] uint32_t arg4,
@@ -98,14 +119,16 @@ static uint32_t _handle_close(uint32_t handle, [[maybe_unused]] uint32_t arg2,
 static uint32_t (*syscall_funcs[])(uint32_t arg1, uint32_t arg2, uint32_t arg3,
                                    uint32_t arg4, uint32_t arg5,
                                    uint32_t arg6) = {
-    [LOS_SYS_WRITE_CHAR]   = _write_char,
-    [LOS_SYS_READ_CHAR]    = _read_char,
-    [LOS_SYS_ALLOC_PAGES]  = _alloc,
-    [LOS_SYS_SLEEP]        = _sleep,
-    [LOS_SYS_YIELD]        = _yield,
-    [LOS_SYS_EXIT]         = _exit,
-    [LOS_SYS_HANDLE_QUERY] = _handle_query,
-    [LOS_SYS_HANDLE_CLOSE] = _handle_close,
+    [LOS_SYS_WRITE_CHAR]     = _write_char,
+    [LOS_SYS_READ_CHAR]      = _read_char,
+    [LOS_SYS_ALLOC_PAGES]    = _alloc,
+    [LOS_SYS_SLEEP]          = _sleep,
+    [LOS_SYS_YIELD]          = _yield,
+    [LOS_SYS_EXIT]           = _exit,
+    [LOS_SYS_FILE_OPEN]      = _file_open,
+    [LOS_SYS_READ_FROM_FILE] = _read_from_file,
+    [LOS_SYS_HANDLE_QUERY]   = _handle_query,
+    [LOS_SYS_HANDLE_CLOSE]   = _handle_close,
 };
 
 static void interrupt_irq_128(struct interrupt_stack_frame *frame)
