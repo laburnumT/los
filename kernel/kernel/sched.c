@@ -7,7 +7,10 @@
 #include <string.h>
 
 #include <kernel/fs/vfs.h>
+#include <kernel/handle.h>
 #include <kernel/sched.h>
+
+#include <los/handle.h>
 
 static struct los_process **pqueue  = nullptr;
 static struct los_process **pdead   = nullptr;
@@ -44,6 +47,7 @@ static void proc_destroy(struct los_process *proc)
                 return;
 
         sched_arch_free_process(proc);
+        handle_table_free(proc->handle_table);
         free(proc->name);
         free(proc->state);
         free(proc);
@@ -63,7 +67,8 @@ void sched_proc_unref(struct los_process *proc)
 struct los_process *
 sched_create_process(const char *name, int argc, const char **argv,
                      struct libelf_state *state, size_t user_stack_size,
-                     uint8_t can_preempt, struct vfs_node *cwd)
+                     uint8_t can_preempt, struct vfs_node *cwd,
+                     size_t handle_cnt, const los_handle_t *parent_handles)
 {
         static size_t pid_cnt           = 1;
         struct los_process *new_process = malloc(sizeof(*new_process));
@@ -79,6 +84,28 @@ sched_create_process(const char *name, int argc, const char **argv,
         if (cwd)
                 atomic_fetch_add(&cwd->ref_cnt, 1);
         new_process->cwd = cwd;
+
+        auto ht = handle_table_create();
+        if (!ht) {
+                free(new_process->name);
+                free(new_process);
+                return nullptr;
+        }
+
+        auto parent = sched_get_current();
+        if (handle_cnt) {
+                if (!parent_handles || !parent || !parent->handle_table) {
+                        free(ht);
+                        free(new_process->name);
+                        free(new_process);
+                        return nullptr;
+                }
+                for (size_t i = 0; i < handle_cnt; ++i) {
+                        auto err = handle_inherit(
+                            ht, parent->handle_table, parent_handles[i], 0);
+                }
+        }
+        new_process->handle_table = ht;
 
         sched_arch_init_process(new_process, user_stack_size, argc, argv);
 

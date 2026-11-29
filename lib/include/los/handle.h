@@ -1,0 +1,34 @@
+#ifndef LOS_LIB_HANDLE_H
+#define LOS_LIB_HANDLE_H
+
+#include <_helper.h>
+#include <stddef.h>
+#include <stdint.h>
+
+typedef size_t los_handle_t;
+
+enum : los_handle_t { LOS_INVALID_HANDLE = 0 };
+
+enum los_handle_type : uint8_t {
+        LOS_HANDLE_TYPE_NONE,
+};
+
+enum los_handle_err : uint32_t {
+        LOS_HANDLE_ERR_OK = 0,
+        LOS_HANDLE_ERR_GENERIC,
+        LOS_HANDLE_ERR_RIGHTS,
+        LOS_HANDLE_ERR_INVALID_HANDLE,
+        LOS_HANDLE_ERR_TYPE,
+};
+
+struct los_handle_info {
+        enum los_handle_type type;
+        union {
+        };
+};
+
+enum los_handle_err los_handle_query(los_handle_t handle,
+                                     struct los_handle_info *out_info);
+enum los_handle_err los_handle_close(los_handle_t handle);
+
+#endif

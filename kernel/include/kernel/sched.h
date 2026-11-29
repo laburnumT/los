@@ -7,6 +7,9 @@
 #include <stdint.h>
 
 #include <kernel/fs/vfs.h>
+#include <kernel/handle.h>
+
+#include <los/handle.h>
 
 struct los_process {
         size_t pid;
@@ -25,6 +28,7 @@ struct los_process {
         uint8_t can_preempt;
         uint32_t exit_status;
         struct vfs_node *cwd;
+        struct los_handle_table *handle_table;
         atomic_size_t ref_cnt;
 };
 
@@ -34,7 +38,8 @@ struct los_process *sched_get_current(void);
 struct los_process *
 sched_create_process(const char *name, int argc, const char **argv,
                      struct libelf_state *state, size_t user_stack_size,
-                     uint8_t can_preempt, struct vfs_node *cwd);
+                     uint8_t can_preempt, struct vfs_node *cwd,
+                     size_t handle_cnt, const los_handle_t *parent_handles);
 void sched_add_process(struct los_process *process);
 void sched_remove_process(int status);
 void schedule(void);

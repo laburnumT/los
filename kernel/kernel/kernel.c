@@ -97,7 +97,9 @@ void kernel_main(void *boot_info, unsigned int magic)
                                          &state1,
                                          16384,
                                          1,
-                                         mnt->root);
+                                         mnt->root,
+                                         0,
+                                         nullptr);
                 sched_add_process(lsh);
                 if (vfs_unmount(mnt)) {
                         printf("Failed to unmount romfs filesystem\n");

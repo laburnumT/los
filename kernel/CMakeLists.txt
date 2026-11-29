@@ -16,6 +16,7 @@ add_subdirectory(fs)
 
 add_executable(
   los.kernel
+  kernel/handle.c
   kernel/kernel.c
   kernel/keyboard.c
   kernel/sched.c
