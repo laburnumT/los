@@ -1,8 +1,9 @@
-#include <sched.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
+
+#include <los/sched.h>
 
 int main(void)
 {
@@ -41,7 +42,7 @@ int main(void)
                         else if (buff->data[0] == 'y' && buff->data[1] == 'i' &&
                                  buff->data[2] == 'e' && buff->data[3] == 'l' &&
                                  buff->data[4] == 'd')
-                                sched_yield();
+                                los_yield();
                         else if (buff->data[0] == 'x' && buff->data[1] == '=')
                                 x = strtol(buff->data + 2, nullptr, 10);
                         else if (buff->data[0] == 'x')

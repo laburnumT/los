@@ -53,9 +53,9 @@ static uint32_t _sleep(uint32_t millis, [[maybe_unused]] uint32_t arg2,
 }
 
 static uint32_t
-_sched_yield([[maybe_unused]] uint32_t arg1, [[maybe_unused]] uint32_t arg2,
-             [[maybe_unused]] uint32_t arg3, [[maybe_unused]] uint32_t arg4,
-             [[maybe_unused]] uint32_t arg5, [[maybe_unused]] uint32_t arg6)
+_yield([[maybe_unused]] uint32_t arg1, [[maybe_unused]] uint32_t arg2,
+       [[maybe_unused]] uint32_t arg3, [[maybe_unused]] uint32_t arg4,
+       [[maybe_unused]] uint32_t arg5, [[maybe_unused]] uint32_t arg6)
 {
         schedule();
         return 0;
@@ -78,7 +78,7 @@ static uint32_t (*syscall_funcs[])(uint32_t arg1, uint32_t arg2, uint32_t arg3,
     [LOS_SYS_READ_CHAR]   = _read_char,
     [LOS_SYS_ALLOC_PAGES] = _alloc,
     [LOS_SYS_SLEEP]       = _sleep,
-    [LOS_SYS_SCHED_YIELD] = _sched_yield,
+    [LOS_SYS_YIELD]       = _yield,
     [LOS_SYS_EXIT]        = _exit,
 };
 
