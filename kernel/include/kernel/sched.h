@@ -2,8 +2,11 @@
 #define LOS_KERNEL_SCHED_H
 
 #include <libelf.h>
+#include <stdatomic.h>
 #include <stddef.h>
 #include <stdint.h>
+
+#include <kernel/fs/vfs.h>
 
 struct los_process {
         size_t pid;
@@ -20,17 +23,30 @@ struct los_process {
                 LOS_P_DEAD,
         } status;
         uint8_t can_preempt;
+        uint32_t exit_status;
+        struct vfs_node *cwd;
+        atomic_size_t ref_cnt;
 };
 
+void sched_init(void);
+
 struct los_process *sched_get_current(void);
-void sched_add_process(const char *name, struct libelf_state *state,
-                       size_t user_stack_size, uint8_t can_preempt);
+struct los_process *
+sched_create_process(const char *name, int argc, const char **argv,
+                     struct libelf_state *state, size_t user_stack_size,
+                     uint8_t can_preempt, struct vfs_node *cwd);
+void sched_add_process(struct los_process *process);
 void sched_remove_process(int status);
 void schedule(void);
 
+void sched_arch_init_idle(struct los_process *idle);
 void sched_arch_init_process(struct los_process *process,
-                             size_t user_stack_size);
+                             size_t user_stack_size, int argc,
+                             const char **argv);
 void sched_arch_switch_context(struct los_process *pcurrent);
 void sched_arch_free_process(struct los_process *process);
+
+struct los_process *sched_proc_ref(struct los_process *proc);
+void sched_proc_unref(struct los_process *proc);
 
 #endif

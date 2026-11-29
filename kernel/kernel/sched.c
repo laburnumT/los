@@ -1,63 +1,125 @@
 #include <_dynqueue.h>
 #include <libelf.h>
+#include <stdatomic.h>
 #include <stddef.h>
 #include <stdint.h>
-#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
-#include <kernel/panic.h>
+#include <kernel/fs/vfs.h>
 #include <kernel/sched.h>
 
 static struct los_process **pqueue  = nullptr;
+static struct los_process **pdead   = nullptr;
 static struct los_process *pcurrent = nullptr;
+static struct los_process *pidle    = nullptr;
 
 struct los_process *sched_get_current(void)
 {
         return pcurrent;
 }
 
-void sched_add_process(const char *name, struct libelf_state *state,
-                       size_t user_stack_size, uint8_t can_preempt)
+struct los_process *sched_proc_ref(struct los_process *proc)
+{
+        if (!proc)
+                return nullptr;
+        atomic_fetch_add(&proc->ref_cnt, 1);
+        return proc;
+}
+
+static void proc_teardown_resources(struct los_process *proc)
+{
+        if (!proc)
+                return;
+
+        if (proc->cwd) {
+                vfs_node_unref(proc->cwd);
+                proc->cwd = nullptr;
+        }
+}
+
+static void proc_destroy(struct los_process *proc)
+{
+        if (!proc)
+                return;
+
+        sched_arch_free_process(proc);
+        free(proc->name);
+        free(proc->state);
+        free(proc);
+}
+
+void sched_proc_unref(struct los_process *proc)
+{
+        if (!proc)
+                return;
+
+        if (atomic_fetch_sub(&proc->ref_cnt, 1) == 1) {
+                proc_teardown_resources(proc);
+                proc_destroy(proc);
+        }
+}
+
+struct los_process *
+sched_create_process(const char *name, int argc, const char **argv,
+                     struct libelf_state *state, size_t user_stack_size,
+                     uint8_t can_preempt, struct vfs_node *cwd)
 {
         static size_t pid_cnt           = 1;
         struct los_process *new_process = malloc(sizeof(*new_process));
-        new_process->pid                = pid_cnt;
+        *new_process                    = (struct los_process){0};
+        new_process->pid                = pid_cnt++;
         new_process->name               = strdup(name);
         new_process->can_preempt        = can_preempt;
-        new_process->state              = state;
+        new_process->state              = malloc(sizeof(*new_process->state));
+        *new_process->state             = *state;
+        new_process->status             = LOS_P_NEW;
+        atomic_init(&new_process->ref_cnt, 0);
 
-        sched_arch_init_process(new_process, user_stack_size);
+        if (cwd)
+                atomic_fetch_add(&cwd->ref_cnt, 1);
+        new_process->cwd = cwd;
 
-        new_process->status = LOS_P_NEW;
+        sched_arch_init_process(new_process, user_stack_size, argc, argv);
 
-        pqueue = los_queue_push(pqueue, new_process);
+        return new_process;
 }
 
-static void free_process(struct los_process *process)
+void sched_add_process(struct los_process *process)
 {
         if (!process)
                 return;
-        sched_arch_free_process(process);
-        free(process->name);
-        free(process);
+        process->status = LOS_P_RUNNING;
+        pqueue          = los_queue_push(pqueue, process);
+}
+
+static void reap_processes(void)
+{
+        for (; los_queue_size(pdead);) {
+                auto process = los_queue_pop(pdead);
+                sched_proc_unref(process);
+        }
 }
 
 void sched_remove_process(int status)
 {
-        auto process    = pcurrent;
-        process->status = LOS_P_DEAD;
-        free_process(process);
-        pcurrent = nullptr;
+        auto process          = pcurrent;
+        process->status       = LOS_P_DEAD;
+        pcurrent->exit_status = status;
+        pdead                 = los_queue_push(pdead, process);
+        pcurrent              = nullptr;
         schedule();
 }
 
 void schedule(void)
 {
         if (!pcurrent && !los_queue_size(pqueue)) {
-                puts("Cannot schedule as there are no programs to schedule");
-                panic();
+                pcurrent = pidle;
+                sched_arch_switch_context(pidle);
         }
+
+        if (pcurrent)
+                reap_processes();
 
         if (!los_queue_size(pqueue))
                 return;
@@ -65,13 +127,28 @@ void schedule(void)
                 return;
         auto process = los_queue_pop(pqueue);
         if (process->status == LOS_P_DEAD) {
-                free_process(process);
+                sched_proc_unref(process);
                 return;
         }
-        if (pcurrent)
-                los_queue_push(pqueue, pcurrent);
+        if (pcurrent && pcurrent != pidle)
+                pqueue = los_queue_push(pqueue, pcurrent);
 
         pcurrent = process;
 
         sched_arch_switch_context(pcurrent);
+}
+
+void sched_init(void)
+{
+        pidle              = malloc(sizeof(*pidle));
+        *pidle             = (struct los_process){0};
+        pidle->pid         = 0;
+        pidle->name        = strdup("idle");
+        pidle->can_preempt = 1;
+        pidle->state       = nullptr;
+        atomic_init(&pidle->ref_cnt, 1);
+
+        sched_arch_init_idle(pidle);
+
+        pidle->status = LOS_P_IDLE;
 }
