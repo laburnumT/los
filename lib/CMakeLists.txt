@@ -15,6 +15,8 @@ add_subdirectory(arch/${LOS_ARCH})
 
 add_library(
   libk
+  handle.c
+  k_handle.c
   stdio.c
   stdlib.c
   stdlib_memory.c
@@ -39,6 +41,7 @@ target_link_libraries(
 
 add_library(
   libc
+  handle.c
   stdio.c
   stdlib.c
   stdlib_memory.c

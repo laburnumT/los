@@ -17,6 +17,7 @@ target_compile_definitions(
 
 add_library(
   libc_${LOS_ARCH}
+  c_handle.c
   c_stdio.s
   c_stdio.c
   c_stdlib.s

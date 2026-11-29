@@ -10,6 +10,8 @@ enum : uint32_t {
         LOS_SYS_SLEEP,
         LOS_SYS_YIELD,
         LOS_SYS_EXIT,
+        LOS_SYS_HANDLE_QUERY,
+        LOS_SYS_HANDLE_CLOSE,
 };
 
 #endif
