@@ -415,7 +415,7 @@ static void mm_free_page_internal(struct page_table_entry *pte,
                                   uint8_t phys_alloc)
 {
         if (!phys_alloc)
-                mm_add_page(pte->addr & MM_ADDR_MASK);
+                mm_add_page(pte->val & MM_ADDR_MASK);
         pte->val = 0;
 }
 
