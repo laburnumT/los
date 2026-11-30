@@ -50,8 +50,22 @@ enum los_file_err file_open(const char *path, enum los_file_rights rights,
                 return LOS_FILE_ERR_GENERIC;
 
         struct vfs_file *file = nullptr;
-        if (vfs_open(current->cwd, path, &file))
+        switch (vfs_open(current->cwd, path, &file)) {
+        case VFS_ERR_OK:
+                break;
+        case VFS_ERR_INVALID_FILE_TYPE:
+                return LOS_FILE_ERR_TYPE;
+        case VFS_ERR_NOT_FOUND:
+                return LOS_FILE_ERR_NOT_FOUND;
+        case VFS_ERR_GENERIC:
+        case VFS_ERR_INVALID_ARG:
+        case VFS_ERR_NO_MEMORY:
+        case VFS_ERR_OP_NOT_SUPPORTED:
+        case VFS_ERR_CORRUPT:
+        case VFS_ERR_CHECKSUM:
+        case VFS_ERR_BUSY:
                 return LOS_FILE_ERR_GENERIC;
+        }
 
         rights         = sanitise_rights(rights);
         los_handle_t h = handle_create(

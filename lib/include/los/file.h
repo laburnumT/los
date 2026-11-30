@@ -9,6 +9,8 @@ enum los_file_err {
         LOS_FILE_ERR_INVALID_ARG,
         LOS_FILE_ERR_NO_MEMORY,
         LOS_FILE_ERR_RIGHTS,
+        LOS_FILE_ERR_TYPE,
+        LOS_FILE_ERR_NOT_FOUND,
 };
 
 enum los_file_rights : uint32_t {
