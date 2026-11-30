@@ -9,6 +9,7 @@
 #include <string.h>
 #include <types/file.h>
 
+#include <los/file.h>
 #include <los/handle.h>
 
 struct _FILE {
@@ -17,10 +18,14 @@ struct _FILE {
 
 int k_putchar(int c);
 int k_getchar(void);
-los_handle_t k_fopen(const char *restrict filename, uint32_t rights);
+enum los_file_err k_fopen(const char *restrict filename,
+                          enum los_file_rights rights,
+                          los_handle_t *out_handle);
 int c_putchar(int c);
 int c_getchar(void);
-los_handle_t c_fopen(const char *restrict filename, uint32_t rights);
+enum los_file_err c_fopen(const char *restrict filename,
+                          enum los_file_rights rights,
+                          los_handle_t *out_handle);
 
 enum : uint8_t {
         FMT_LEFT_JUSTIFIED = 0x1 << 0,
@@ -483,41 +488,80 @@ int printf(const char *restrict format, ...)
         return cnt;
 }
 
-FILE *fopen(const char *restrict filename, const char *restrict mode)
+enum los_file_err los_fopen(const char *restrict filename,
+                            enum los_file_rights rights, FILE **fp)
 {
-        if (!filename || !mode)
-                return nullptr;
-
-        uint32_t rights = 0;
-        for (size_t i = 0; mode[i]; ++i) {
-                if (mode[i] == 'r')
-                        rights |= 1;
-        }
+        if (!filename || !fp)
+                return LOS_FILE_ERR_INVALID_ARG;
 
         los_handle_t h;
-
-        if (__is_defined(__is_libc))
-                h = c_fopen(filename, rights);
-        if (__is_defined(__is_libk))
-                h = k_fopen(filename, rights);
+        if (__is_defined(__is_libc)) {
+                auto err = c_fopen(filename, rights, &h);
+                if (err)
+                        return err;
+        }
+        if (__is_defined(__is_libk)) {
+                auto err = k_fopen(filename, rights, &h);
+                if (err)
+                        return err;
+        }
 
         if (h == LOS_INVALID_HANDLE)
+                return LOS_FILE_ERR_GENERIC;
+
+        *fp = malloc(sizeof(**fp));
+        if (!*fp) {
+                los_handle_close(h);
+                return LOS_FILE_ERR_NO_MEMORY;
+        }
+
+        (*fp)->handle = h;
+
+        return LOS_FILE_ERR_OK;
+}
+
+FILE *fopen(const char *restrict filename, const char *restrict mode)
+{
+        if (!mode)
                 return nullptr;
 
-        struct _FILE *fp = malloc(sizeof(*fp));
+        enum los_file_rights rights = 0;
+        for (size_t i = 0; mode[i]; ++i) {
+                if (mode[i] == 'r')
+                        rights |= LOS_FILE_RIGHT_READ;
+        }
 
-        fp->handle = h;
+        FILE *fp;
+        if (los_fopen(filename, rights, &fp))
+                return nullptr;
 
         return fp;
 }
 
-int fclose(struct _FILE *stream)
+enum los_file_err los_fclose(struct _FILE *stream)
 {
         if (!stream)
-                return EOF;
+                return LOS_FILE_ERR_INVALID_ARG;
 
-        los_handle_close(stream->handle);
+        switch (los_handle_close(stream->handle)) {
+        case LOS_HANDLE_ERR_OK:
+                break;
+        case LOS_HANDLE_ERR_RIGHTS:
+                return LOS_FILE_ERR_RIGHTS;
+        case LOS_HANDLE_ERR_GENERIC:
+        case LOS_HANDLE_ERR_INVALID_HANDLE:
+        case LOS_HANDLE_ERR_TYPE:
+                return LOS_FILE_ERR_GENERIC;
+        }
         stream->handle = LOS_INVALID_HANDLE;
         free(stream);
+        return LOS_FILE_ERR_OK;
+}
+
+int fclose(struct _FILE *stream)
+{
+        if (los_fclose(stream))
+                return EOF;
+
         return 0;
 }

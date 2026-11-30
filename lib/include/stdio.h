@@ -4,9 +4,14 @@
 #include <stdarg.h>
 #include <types/file.h>
 
+#include <los/file.h>
+
 #define EOF (-1)
 
+enum los_file_err los_fopen(const char *restrict filename,
+                            enum los_file_rights rights, FILE **fp);
 FILE *fopen(const char *restrict filename, const char *restrict mode);
+enum los_file_err los_fclose(struct _FILE *stream);
 int fclose(FILE *stream);
 
 int putchar(int c);
