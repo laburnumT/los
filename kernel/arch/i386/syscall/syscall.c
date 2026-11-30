@@ -90,10 +90,9 @@ static uint32_t _file_open(uint32_t path, uint32_t flags, uint32_t handle,
                            [[maybe_unused]] uint32_t arg5,
                            [[maybe_unused]] uint32_t arg6)
 {
-        file_open((const char *)(uintptr_t)path,
-                  (enum los_file_rights)flags,
-                  (los_handle_t *)(uintptr_t)handle);
-        return 0;
+        return file_open((const char *)(uintptr_t)path,
+                         (enum los_file_rights)flags,
+                         (los_handle_t *)(uintptr_t)handle);
 }
 
 static uint32_t _spawn(uint32_t path, uint32_t argc, uint32_t argv,
