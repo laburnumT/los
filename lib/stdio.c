@@ -21,11 +21,15 @@ int k_getchar(void);
 enum los_file_err k_fopen(const char *restrict filename,
                           enum los_file_rights rights,
                           los_handle_t *out_handle);
+enum los_file_err k_fread(void *restrict ptr, size_t size, los_handle_t handle,
+                          size_t *bytes_read);
 int c_putchar(int c);
 int c_getchar(void);
 enum los_file_err c_fopen(const char *restrict filename,
                           enum los_file_rights rights,
                           los_handle_t *out_handle);
+enum los_file_err c_fread(void *restrict ptr, size_t size, los_handle_t handle,
+                          size_t *bytes_read);
 
 enum : uint8_t {
         FMT_LEFT_JUSTIFIED = 0x1 << 0,
@@ -420,12 +424,44 @@ int putchar(int c)
                 return c_putchar(c);
 }
 
+int fgetc(struct _FILE *stream)
+{
+        if (!stream)
+                return EOF;
+        int c;
+        if (los_fread(&c, 1, stream, &(size_t){}))
+                return EOF;
+        return c;
+}
+
 int getchar(void)
 {
         if (__is_defined(__is_libk))
                 return k_getchar();
         if (__is_defined(__is_libc))
                 return c_getchar();
+        unreachable();
+}
+
+enum los_file_err los_fread(void *restrict ptr, size_t size,
+                            struct _FILE *restrict stream, size_t *bytes_read)
+{
+        if (!stream)
+                return LOS_FILE_ERR_INVALID_ARG;
+
+        if (__is_defined(__is_libk))
+                return k_fread(ptr, size, stream->handle, bytes_read);
+        if (__is_defined(__is_libc))
+                return c_fread(ptr, size, stream->handle, bytes_read);
+}
+
+size_t fread(void *restrict ptr, size_t size, size_t nmemb,
+             struct _FILE *restrict stream)
+{
+        size_t ret;
+        if (los_fread(ptr, size * nmemb, stream, &ret))
+                return 0;
+        return ret / size;
 }
 
 static int put_str(const char *s)
