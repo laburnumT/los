@@ -29,7 +29,7 @@ enum los_spawn_err spawn_process(const char *path, int argc, const char **argv,
         {
                 free(file);
         };
-        if (vfs_read(fp, file, fp->node->size) < 0) {
+        if (vfs_read(fp, file, fp->node->size, &(size_t){})) {
                 vfs_close(fp);
                 return LOS_SPAWN_ERR_EXEC_FILE;
         }

@@ -18,7 +18,7 @@ struct ram_ctx {
 };
 
 static enum vfs_err read(const struct vfs_dev_iface *iface, size_t lba,
-                         size_t count, void *buffer)
+                         size_t count, void *buffer, size_t *bytes_read)
 {
         auto ctx = (struct ram_ctx *)iface->private.ptr;
 
@@ -26,9 +26,10 @@ static enum vfs_err read(const struct vfs_dev_iface *iface, size_t lba,
         size_t size   = count * iface->block_size;
 
         if (offset + size > ctx->len)
-                return -1;
-        memcpy(buffer, ctx->start + offset, size);
+                return VFS_ERR_OUT_OF_RANGE;
 
+        memcpy(buffer, ctx->start + offset, size);
+        *bytes_read = size;
         return VFS_ERR_OK;
 }
 
@@ -44,7 +45,7 @@ static unsigned char *read_file(struct vfs_mount *mnt, const char *path)
                 printf("Failed to allocate %zu bytes\n", fp->node->size);
                 panic();
         }
-        if (vfs_read(fp, ret, fp->node->size) < 0) {
+        if (vfs_read(fp, ret, fp->node->size, &(size_t){})) {
                 printf("Failed to read %s\n", path);
                 panic();
         }

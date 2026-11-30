@@ -14,7 +14,8 @@ static enum los_file_rights sanitise_rights(enum los_file_rights rights)
         return rights & (LOS_FILE_RIGHT_READ);
 }
 
-enum los_file_err file_read(los_handle_t handle, char *buff, size_t count)
+enum los_file_err file_read(los_handle_t handle, char *buff, size_t count,
+                            size_t *bytes_read)
 {
         if (handle == LOS_INVALID_HANDLE || !buff)
                 return LOS_FILE_ERR_INVALID_ARG;
@@ -32,8 +33,10 @@ enum los_file_err file_read(los_handle_t handle, char *buff, size_t count)
         if (err)
                 return LOS_FILE_ERR_GENERIC;
 
-        int bytes_read = vfs_read(file, buff, count);
-        if (bytes_read < 0 || (size_t)bytes_read != count)
+        if (vfs_read(file, buff, count, bytes_read))
+                return LOS_FILE_ERR_GENERIC;
+
+        if (*bytes_read != count)
                 return LOS_FILE_ERR_GENERIC;
 
         return LOS_FILE_ERR_OK;
@@ -64,6 +67,7 @@ enum los_file_err file_open(const char *path, enum los_file_rights rights,
         case VFS_ERR_CORRUPT:
         case VFS_ERR_CHECKSUM:
         case VFS_ERR_BUSY:
+        case VFS_ERR_OUT_OF_RANGE:
                 return LOS_FILE_ERR_GENERIC;
         }
 

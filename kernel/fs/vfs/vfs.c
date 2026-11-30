@@ -160,7 +160,7 @@ void vfs_lookup_table_remove(struct vfs_mount *mnt, const struct vfs_node *node)
 }
 
 enum vfs_err vfs_iface_read_bytes(struct vfs_dev_iface *iface, size_t offset,
-                                  size_t size, void *buffer)
+                                  size_t size, void *buffer, size_t *bytes_read)
 {
         size_t lba           = offset / iface->block_size;
         size_t offset_in_lba = offset % iface->block_size;
@@ -176,7 +176,7 @@ enum vfs_err vfs_iface_read_bytes(struct vfs_dev_iface *iface, size_t offset,
                 free(tmp_blocks);
         };
 
-        auto err = iface->read(iface, lba, block_cnt, tmp_blocks);
+        auto err = iface->read(iface, lba, block_cnt, tmp_blocks, bytes_read);
         if (err)
                 return err;
         memcpy(buffer, tmp_blocks + offset_in_lba, size);
@@ -305,7 +305,8 @@ enum vfs_err vfs_unmount(struct vfs_mount *mnt)
         return VFS_ERR_OK;
 }
 
-int vfs_read(struct vfs_file *file, void *buffer, size_t count)
+enum vfs_err vfs_read(struct vfs_file *file, void *buffer, size_t count,
+                      size_t *bytes_read)
 {
         if (!file || !file->node)
                 return VFS_ERR_INVALID_ARG;
@@ -313,12 +314,15 @@ int vfs_read(struct vfs_file *file, void *buffer, size_t count)
         if (!file->node->ops->read)
                 return VFS_ERR_OP_NOT_SUPPORTED;
 
-        int bytes_read =
-            file->node->ops->read(file->node, file->offset, count, buffer);
-        if (bytes_read > 0)
-                file->offset += bytes_read;
+        auto err = file->node->ops->read(
+            file->node, file->offset, count, buffer, bytes_read);
+        if (err)
+                return err;
 
-        return bytes_read;
+        if (*bytes_read > 0)
+                file->offset += *bytes_read;
+
+        return VFS_ERR_OK;
 }
 
 enum vfs_err vfs_open(struct vfs_node *root, const char *path,

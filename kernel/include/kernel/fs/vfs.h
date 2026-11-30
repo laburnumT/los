@@ -17,16 +17,17 @@ enum vfs_filesystem : uint8_t {
 };
 
 enum vfs_err {
-        VFS_ERR_OK                = 0,
-        VFS_ERR_GENERIC           = -1,
-        VFS_ERR_INVALID_ARG       = -2,
-        VFS_ERR_INVALID_FILE_TYPE = -3,
-        VFS_ERR_NO_MEMORY         = -4,
-        VFS_ERR_OP_NOT_SUPPORTED  = -5,
-        VFS_ERR_NOT_FOUND         = -6,
-        VFS_ERR_CORRUPT           = -7,
-        VFS_ERR_CHECKSUM          = -8,
-        VFS_ERR_BUSY              = -9,
+        VFS_ERR_OK = 0,
+        VFS_ERR_GENERIC,
+        VFS_ERR_INVALID_ARG,
+        VFS_ERR_INVALID_FILE_TYPE,
+        VFS_ERR_NO_MEMORY,
+        VFS_ERR_OP_NOT_SUPPORTED,
+        VFS_ERR_NOT_FOUND,
+        VFS_ERR_CORRUPT,
+        VFS_ERR_CHECKSUM,
+        VFS_ERR_BUSY,
+        VFS_ERR_OUT_OF_RANGE,
 };
 
 struct vfs_dev_iface {
@@ -36,7 +37,7 @@ struct vfs_dev_iface {
                 size_t offset;
         } private;
         enum vfs_err (*read)(const struct vfs_dev_iface *iface, size_t lba,
-                             size_t count, void *buffer);
+                             size_t count, void *buffer, size_t *bytes_read);
 };
 
 struct vfs_mount {
@@ -61,8 +62,8 @@ struct vfs_node {
 };
 
 struct vfs_ops {
-        int (*read)(struct vfs_node *node, size_t offset, size_t size,
-                    void *buffer);
+        enum vfs_err (*read)(struct vfs_node *node, size_t offset, size_t size,
+                             void *buffer, size_t *bytes_read);
         enum vfs_err (*lookup)(struct vfs_node *node, const char *name,
                                struct vfs_node **ret);
 };
@@ -80,12 +81,14 @@ enum vfs_err vfs_open(struct vfs_node *root, const char *path,
                       struct vfs_file **ret);
 enum vfs_err vfs_close(struct vfs_file *file);
 
-int vfs_read(struct vfs_file *file, void *buffer, size_t count);
+enum vfs_err vfs_read(struct vfs_file *file, void *buffer, size_t count,
+                      size_t *bytes_read);
 enum vfs_err vfs_lookup(struct vfs_node *root, const char *path,
                         struct vfs_node **ret);
 
 enum vfs_err vfs_iface_read_bytes(struct vfs_dev_iface *iface, size_t offset,
-                                  size_t size, void *buffer);
+                                  size_t size, void *buffer,
+                                  size_t *bytes_read);
 
 struct vfs_node *vfs_lookup_table_find(const struct vfs_mount *mnt,
                                        size_t vfs_id);

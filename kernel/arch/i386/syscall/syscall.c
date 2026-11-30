@@ -39,11 +39,12 @@ _read_char([[maybe_unused]] uint32_t arg1, [[maybe_unused]] uint32_t arg2,
 }
 
 static uint32_t _read_from_file(uint32_t handle, uint32_t buff, uint32_t count,
-                                [[maybe_unused]] uint32_t arg4,
+                                uint32_t bytes_read,
                                 [[maybe_unused]] uint32_t arg5,
                                 [[maybe_unused]] uint32_t arg6)
 {
-        return file_read((los_handle_t)handle, (void *)buff, count);
+        return file_read(
+            (los_handle_t)handle, (void *)buff, count, (size_t *)bytes_read);
 }
 
 static uint32_t _alloc(uint32_t cnt, uint32_t attributes,

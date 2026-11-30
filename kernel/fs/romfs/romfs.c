@@ -40,8 +40,8 @@ struct romfs_file_header {
         char file_name[]; // Null terminated and padded to 16 bytes
 } __attribute__((packed));
 
-static int romfs_read(struct vfs_node *node, size_t offset, size_t size,
-                      void *buffer);
+static enum vfs_err romfs_read(struct vfs_node *node, size_t offset,
+                               size_t size, void *buffer, size_t *bytes_read);
 static enum vfs_err romfs_lookup(struct vfs_node *node, const char *name,
                                  struct vfs_node **ret);
 
@@ -94,7 +94,7 @@ static enum vfs_err romfs_read_name(struct vfs_dev_iface *iface, size_t offset,
 
         for (;;) {
                 auto err = vfs_iface_read_bytes(
-                    iface, offset + len - 16, 16, buf + len - 16);
+                    iface, offset + len - 16, 16, buf + len - 16, &(size_t){});
                 if (err) {
                         free(buf);
                         return err;
@@ -116,8 +116,8 @@ static enum vfs_err romfs_read_name(struct vfs_dev_iface *iface, size_t offset,
         return VFS_ERR_OK;
 }
 
-static int romfs_read(struct vfs_node *node, size_t offset, size_t size,
-                      void *buffer)
+static enum vfs_err romfs_read(struct vfs_node *node, size_t offset,
+                               size_t size, void *buffer, size_t *bytes_read)
 {
         if (!node || !buffer)
                 return VFS_ERR_INVALID_ARG;
@@ -130,11 +130,12 @@ static int romfs_read(struct vfs_node *node, size_t offset, size_t size,
         auto file_offset   = node->private.offset;
         size_t true_offset = file_offset + offset;
 
-        auto err = vfs_iface_read_bytes(iface, true_offset, size, buffer);
+        auto err =
+            vfs_iface_read_bytes(iface, true_offset, size, buffer, bytes_read);
         if (err)
                 return err;
 
-        return (int)size;
+        return VFS_ERR_OK;
 }
 
 static enum vfs_err romfs_lookup(struct vfs_node *node, const char *name,
@@ -147,16 +148,19 @@ static enum vfs_err romfs_lookup(struct vfs_node *node, const char *name,
 
         auto iface = node->mnt->iface;
         struct romfs_file_header dir_hdr;
-        auto err = vfs_iface_read_bytes(
-            iface, node->private.offset, sizeof(dir_hdr), &dir_hdr);
+        auto err = vfs_iface_read_bytes(iface,
+                                        node->private.offset,
+                                        sizeof(dir_hdr),
+                                        &dir_hdr,
+                                        &(size_t){});
         if (err)
                 return err;
 
         struct romfs_file_header hdr;
         for (size_t offset = read_big_endian(dir_hdr.info); offset;
              offset = read_big_endian(hdr.next_offset) & ROMFS_OFFSET_MASK) {
-                auto err =
-                    vfs_iface_read_bytes(iface, offset, sizeof(hdr), &hdr);
+                auto err = vfs_iface_read_bytes(
+                    iface, offset, sizeof(hdr), &hdr, &(size_t){});
                 if (err)
                         return err;
                 char *file_name = nullptr;
@@ -182,8 +186,11 @@ static enum vfs_err romfs_lookup(struct vfs_node *node, const char *name,
                         {
                                 free(data_checksum);
                         };
-                        err = vfs_iface_read_bytes(
-                            iface, offset, data_offset - offset, data_checksum);
+                        err = vfs_iface_read_bytes(iface,
+                                                   offset,
+                                                   data_offset - offset,
+                                                   data_checksum,
+                                                   &(size_t){});
                         if (err)
                                 return err;
                         if (get_checksum(data_checksum, data_offset - offset) !=
@@ -240,7 +247,8 @@ static enum vfs_err romfs_lookup(struct vfs_node *node, const char *name,
 uint8_t romfs_is_valid(struct vfs_dev_iface *iface)
 {
         struct romfs_fs_header fs_header;
-        if (vfs_iface_read_bytes(iface, 0, sizeof(fs_header), &fs_header))
+        if (vfs_iface_read_bytes(
+                iface, 0, sizeof(fs_header), &fs_header, &(size_t){}))
                 return 0;
 
         if (!is_romfs_magic(fs_header.magic))
@@ -250,7 +258,7 @@ uint8_t romfs_is_valid(struct vfs_dev_iface *iface)
         size      = min(size, 512);
 
         unsigned char data_checksum[512];
-        if (vfs_iface_read_bytes(iface, 0, size, data_checksum))
+        if (vfs_iface_read_bytes(iface, 0, size, data_checksum, &(size_t){}))
                 return 0;
 
         if (get_checksum(data_checksum, size) !=
@@ -276,8 +284,8 @@ enum vfs_err romfs_mount(struct vfs_dev_iface *iface, struct vfs_mount **ret)
         mnt->iface   = iface;
 
         struct romfs_fs_header fs_header;
-        auto err =
-            vfs_iface_read_bytes(iface, 0, sizeof(fs_header), &fs_header);
+        auto err = vfs_iface_read_bytes(
+            iface, 0, sizeof(fs_header), &fs_header, &(size_t){});
         if (err) {
                 free(mnt);
                 return err;
