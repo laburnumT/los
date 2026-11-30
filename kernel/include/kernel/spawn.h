@@ -1,12 +1,13 @@
 #ifndef LOS_KERNEL_SPAWN_H
 #define LOS_KERNEL_SPAWN_H
 
-#include <los/handle.h>
-#include <los/spawn.h>
 #include <stddef.h>
 
+#include <los/handle.h>
+#include <los/spawn.h>
+
 enum los_spawn_err spawn_process(const char *path, int argc, const char **argv,
-                             size_t handle_cnt, const los_handle_t *handles,
-                             los_handle_t *ret);
+                                 size_t handle_cnt, const los_handle_t *handles,
+                                 los_handle_t *ret);
 
 #endif

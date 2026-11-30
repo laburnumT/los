@@ -5,7 +5,6 @@
 #include <stddef.h>
 #include <stdint.h>
 
-
 void mm_init(void);
 void mm_add_memory(uint64_t addr, uint64_t size);
 

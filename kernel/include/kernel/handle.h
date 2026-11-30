@@ -18,17 +18,19 @@ struct los_handle_table *handle_table_create(void);
 void handle_table_free(struct los_handle_table *table);
 
 los_handle_t handle_create(struct los_handle_table *table,
-                       enum los_handle_type type, uint32_t rights,
-                       void *object);
-enum los_handle_err handle_close(struct los_handle_table *table, los_handle_t handle);
+                           enum los_handle_type type, uint32_t rights,
+                           void *object);
+enum los_handle_err handle_close(struct los_handle_table *table,
+                                 los_handle_t handle);
 enum los_handle_err handle_inherit(struct los_handle_table *child_table,
-                               const struct los_handle_table *parent_table,
-                               los_handle_t handle, uint32_t req_rights);
+                                   const struct los_handle_table *parent_table,
+                                   los_handle_t handle, uint32_t req_rights);
 enum los_handle_err handle_get(const struct los_handle_table *table,
-                           los_handle_t handle, enum los_handle_type type,
-                           uint32_t rights, void **ret);
+                               los_handle_t handle, enum los_handle_type type,
+                               uint32_t rights, void **ret);
 
 enum los_handle_err handle_query(const struct los_handle_table *table,
-                             los_handle_t handle, struct los_handle_info *out_info);
+                                 los_handle_t handle,
+                                 struct los_handle_info *out_info);
 
 #endif
