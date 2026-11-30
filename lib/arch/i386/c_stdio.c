@@ -37,7 +37,7 @@ __attribute__((weak)) enum los_file_err c_fread(void *restrict ptr, size_t size,
         enum los_file_err err;
         __asm__("int 0x80\n"
                 : "=a"(err)
-                : "a"(LOS_SYS_READ_FROM_FILE),
+                : "a"(LOS_SYS_FILE_READ),
                   "b"(handle),
                   "c"(ptr),
                   "d"(size),
