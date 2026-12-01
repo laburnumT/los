@@ -13,6 +13,14 @@ file(
   ${ROOTFS_DIR}
 )
 
+add_custom_target(
+  initrd
+  BYPRODUCTS ${CMAKE_BINARY_DIR}/root.romfs
+  COMMAND ${CMAKE_COMMAND} -E make_directory ${ROOTFS_DIR}
+  COMMAND ${GENROMFS} -d ${ROOTFS_DIR} -f ${CMAKE_BINARY_DIR}/root.romfs
+  VERBATIM
+)
+
 if("${CMAKE_BUILD_TYPE}" STREQUAL "OPTIMISED")
   add_compile_options(-O2)
 else()
@@ -52,17 +60,6 @@ add_custom_target(
   COMMAND ${CMAKE_COMMAND} -E copy_directory
   ${CMAKE_CURRENT_SOURCE_DIR}/scripts
   ${CMAKE_CURRENT_BINARY_DIR}/scripts
-)
-
-add_custom_command(
-  OUTPUT ${CMAKE_BINARY_DIR}/root.romfs
-  DEPENDS lsh
-  COMMAND ${GENROMFS} -d ${ROOTFS_DIR} -f ${CMAKE_BINARY_DIR}/root.romfs
-)
-
-add_custom_target(
-  initrd
-  DEPENDS ${CMAKE_BINARY_DIR}/root.romfs
 )
 
 add_dependencies(

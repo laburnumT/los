@@ -1,3 +1,5 @@
+add_subdirectory(crt)
+
 add_library(
   libk_${LOS_ARCH}
   k_stdio.c
