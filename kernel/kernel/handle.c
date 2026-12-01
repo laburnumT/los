@@ -47,8 +47,8 @@ static void handle_unref(struct los_kernel_handle *handle)
 }
 
 static enum los_handle_err
-handle_query_interal(const struct los_kernel_handle *h,
-                     struct los_handle_info *info)
+handle_query_internal(const struct los_kernel_handle *h,
+                      struct los_handle_info *info)
 {
         *info = (struct los_handle_info){};
         switch (h->type) {
@@ -72,7 +72,7 @@ handle_query_interal(const struct los_kernel_handle *h,
 
 static void handle_slot_clear(struct los_kernel_handle *handle)
 {
-        if (!handle)
+        if (!handle || handle->type == LOS_HANDLE_TYPE_NONE)
                 return;
 
         handle_unref(handle);
@@ -225,7 +225,7 @@ enum los_handle_err handle_query(const struct los_handle_table *table,
                                  los_handle_t handle,
                                  struct los_handle_info *out_info)
 {
-        if (!table)
+        if (!table || !out_info)
                 return LOS_HANDLE_ERR_GENERIC;
 
         if (handle == LOS_INVALID_HANDLE)
@@ -235,7 +235,7 @@ enum los_handle_err handle_query(const struct los_handle_table *table,
         if (!h)
                 return LOS_HANDLE_ERR_INVALID_HANDLE;
 
-        return handle_query_interal(h, out_info);
+        return handle_query_internal(h, out_info);
 }
 
 struct los_handle_table *handle_table_create(void)
