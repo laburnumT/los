@@ -77,6 +77,31 @@ void vfs_file_unref(struct vfs_file *file)
         free(file);
 }
 
+struct vfs_dir *vfs_dir_ref(struct vfs_dir *dir)
+{
+        if (!dir)
+                return nullptr;
+
+        atomic_fetch_add(&dir->ref_cnt, 1);
+
+        return dir;
+}
+
+void vfs_dir_unref(struct vfs_dir *dir)
+{
+        if (!dir)
+                return;
+
+        if (atomic_fetch_sub(&dir->ref_cnt, 1) > 1)
+                return;
+
+        if (dir->node) {
+                vfs_node_unref(dir->node);
+                dir->node = nullptr;
+        }
+        free(dir);
+}
+
 struct vfs_node *vfs_lookup_table_find(const struct vfs_mount *mnt,
                                        size_t vfs_id)
 {
@@ -305,8 +330,8 @@ enum vfs_err vfs_unmount(struct vfs_mount *mnt)
         return VFS_ERR_OK;
 }
 
-enum vfs_err vfs_read(struct vfs_file *file, void *buffer, size_t count,
-                      size_t *bytes_read)
+enum vfs_err vfs_file_read(struct vfs_file *file, void *buffer, size_t count,
+                           size_t *bytes_read)
 {
         if (!file || !file->node)
                 return VFS_ERR_INVALID_ARG;
@@ -325,8 +350,8 @@ enum vfs_err vfs_read(struct vfs_file *file, void *buffer, size_t count,
         return VFS_ERR_OK;
 }
 
-enum vfs_err vfs_open(struct vfs_node *root, const char *path,
-                      struct vfs_file **ret)
+enum vfs_err vfs_file_open(struct vfs_node *root, const char *path,
+                           struct vfs_file **ret)
 {
         if (!root || !path || !ret)
                 return VFS_ERR_INVALID_ARG;
@@ -354,11 +379,79 @@ enum vfs_err vfs_open(struct vfs_node *root, const char *path,
         return VFS_ERR_OK;
 }
 
-enum vfs_err vfs_close(struct vfs_file *file)
+enum vfs_err vfs_file_close(struct vfs_file *file)
 {
         if (!file)
                 return VFS_ERR_INVALID_ARG;
 
         vfs_file_unref(file);
         return VFS_ERR_OK;
+}
+
+enum vfs_err vfs_dir_read(struct vfs_dir *dir, struct vfs_dir_entry **ret)
+{
+        if (!dir || !ret)
+                return VFS_ERR_INVALID_ARG;
+
+        if (dir->node->type != VFS_FT_DIR)
+                return VFS_ERR_INVALID_FILE_TYPE;
+
+        if (!dir->node->ops || !dir->node->ops->dir_read)
+                return VFS_ERR_OP_NOT_SUPPORTED;
+
+        size_t next_idx = dir->idx;
+
+        auto err = dir->node->ops->dir_read(dir->node, &next_idx, ret);
+        if (err)
+                return err;
+
+        dir->idx = next_idx;
+        return VFS_ERR_OK;
+}
+
+enum vfs_err vfs_dir_open(struct vfs_node *root, const char *path,
+                          struct vfs_dir **ret)
+{
+        if (!root || !path || !ret)
+                return VFS_ERR_INVALID_ARG;
+
+        struct vfs_node *node = nullptr;
+        auto err              = vfs_lookup(root, path, &node);
+        if (err)
+                return err;
+        if (node->type != VFS_FT_DIR) {
+                vfs_node_unref(node);
+                return VFS_ERR_INVALID_FILE_TYPE;
+        }
+
+        struct vfs_dir *dir = malloc(sizeof(*dir));
+        if (!dir) {
+                vfs_node_unref(node);
+                return VFS_ERR_NO_MEMORY;
+        }
+
+        atomic_init(&dir->ref_cnt, 1);
+        dir->node = node;
+        dir->idx  = 0;
+
+        *ret = dir;
+        return VFS_ERR_OK;
+}
+
+enum vfs_err vfs_dir_close(struct vfs_dir *dir)
+{
+        if (!dir)
+                return VFS_ERR_INVALID_ARG;
+
+        vfs_dir_unref(dir);
+        return VFS_ERR_OK;
+}
+
+void vfs_dir_entry_free(struct vfs_dir_entry *entry)
+{
+        if (!entry)
+                return;
+        free(entry->name);
+        entry->name = nullptr;
+        free(entry);
 }

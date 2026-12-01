@@ -4,6 +4,7 @@ add_subdirectory(romfs)
 add_library(
   fs
   STATIC
+  dir.c
   file.c
 )
 

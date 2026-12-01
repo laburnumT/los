@@ -9,10 +9,7 @@
 #include <los/fs.h>
 #include <los/handle.h>
 
-static enum los_fs_rights sanitise_rights(enum los_fs_rights rights)
-{
-        return rights & (LOS_FS_RIGHT_READ);
-}
+#include "fs_internal.h"
 
 enum los_fs_err file_read(los_handle_t handle, char *buff, size_t count,
                           size_t *bytes_read)
@@ -33,7 +30,7 @@ enum los_fs_err file_read(los_handle_t handle, char *buff, size_t count,
         if (err)
                 return LOS_FS_ERR_GENERIC;
 
-        if (vfs_read(file, buff, count, bytes_read))
+        if (vfs_file_read(file, buff, count, bytes_read))
                 return LOS_FS_ERR_GENERIC;
 
         if (*bytes_read != count)
@@ -56,7 +53,7 @@ enum los_fs_err file_open(const char *path, enum los_fs_rights rights,
                 return LOS_FS_ERR_GENERIC;
 
         struct vfs_file *file = nullptr;
-        switch (vfs_open(current->cwd, path, &file)) {
+        switch (vfs_file_open(current->cwd, path, &file)) {
         case VFS_ERR_OK:
                 break;
         case VFS_ERR_INVALID_FILE_TYPE:
@@ -77,9 +74,10 @@ enum los_fs_err file_open(const char *path, enum los_fs_rights rights,
         los_handle_t h = handle_create(
             current->handle_table, LOS_HANDLE_TYPE_FILE, rights, file);
         if (h == LOS_INVALID_HANDLE) {
-                vfs_file_unref(file);
+                vfs_file_close(file);
                 return LOS_FS_ERR_GENERIC;
         }
+        vfs_file_unref(file);
 
         *handle = h;
         return LOS_FS_ERR_OK;

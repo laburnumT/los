@@ -61,11 +61,18 @@ struct vfs_node {
         atomic_size_t ref_cnt;
 };
 
+struct vfs_dir_entry {
+        enum vfs_filetype type;
+        char *name;
+};
+
 struct vfs_ops {
         enum vfs_err (*read)(struct vfs_node *node, size_t offset, size_t size,
                              void *buffer, size_t *bytes_read);
         enum vfs_err (*lookup)(struct vfs_node *node, const char *name,
                                struct vfs_node **ret);
+        enum vfs_err (*dir_read)(struct vfs_node *node, size_t *idx,
+                                 struct vfs_dir_entry **ret);
 };
 
 struct vfs_file {
@@ -74,17 +81,28 @@ struct vfs_file {
         atomic_size_t ref_cnt;
 };
 
+struct vfs_dir {
+        struct vfs_node *node;
+        size_t idx;
+        atomic_size_t ref_cnt;
+};
+
 enum vfs_err vfs_mount(enum vfs_filesystem fs_type, struct vfs_dev_iface *iface,
                        struct vfs_mount **ret);
 enum vfs_err vfs_unmount(struct vfs_mount *mnt);
-enum vfs_err vfs_open(struct vfs_node *root, const char *path,
-                      struct vfs_file **ret);
-enum vfs_err vfs_close(struct vfs_file *file);
+enum vfs_err vfs_file_open(struct vfs_node *root, const char *path,
+                           struct vfs_file **ret);
+enum vfs_err vfs_file_close(struct vfs_file *file);
 
-enum vfs_err vfs_read(struct vfs_file *file, void *buffer, size_t count,
-                      size_t *bytes_read);
+enum vfs_err vfs_file_read(struct vfs_file *file, void *buffer, size_t count,
+                           size_t *bytes_read);
 enum vfs_err vfs_lookup(struct vfs_node *root, const char *path,
                         struct vfs_node **ret);
+enum vfs_err vfs_dir_open(struct vfs_node *root, const char *path,
+                          struct vfs_dir **ret);
+enum vfs_err vfs_dir_close(struct vfs_dir *dir);
+enum vfs_err vfs_dir_read(struct vfs_dir *dir, struct vfs_dir_entry **ret);
+void vfs_dir_entry_free(struct vfs_dir_entry *entry);
 
 enum vfs_err vfs_iface_read_bytes(struct vfs_dev_iface *iface, size_t offset,
                                   size_t size, void *buffer,
@@ -101,5 +119,7 @@ struct vfs_node *vfs_node_ref_init(struct vfs_node *node);
 void vfs_node_unref(struct vfs_node *node);
 struct vfs_file *vfs_file_ref(struct vfs_file *file);
 void vfs_file_unref(struct vfs_file *file);
+struct vfs_dir *vfs_dir_ref(struct vfs_dir *dir);
+void vfs_dir_unref(struct vfs_dir *dir);
 
 #endif

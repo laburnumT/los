@@ -16,12 +16,12 @@ enum los_spawn_err spawn_process(const char *path, int argc, const char **argv,
         auto current = sched_get_current();
 
         struct vfs_file *fp;
-        if (vfs_open(current->cwd, path, &fp))
+        if (vfs_file_open(current->cwd, path, &fp))
                 return LOS_SPAWN_ERR_EXEC_FILE;
 
         unsigned char *file = malloc(fp->node->size);
         if (!file) {
-                vfs_close(fp);
+                vfs_file_close(fp);
                 return LOS_SPAWN_ERR_NO_MEMORY;
         }
 
@@ -29,12 +29,12 @@ enum los_spawn_err spawn_process(const char *path, int argc, const char **argv,
         {
                 free(file);
         };
-        if (vfs_read(fp, file, fp->node->size, &(size_t){})) {
-                vfs_close(fp);
+        if (vfs_file_read(fp, file, fp->node->size, &(size_t){})) {
+                vfs_file_close(fp);
                 return LOS_SPAWN_ERR_EXEC_FILE;
         }
 
-        if (vfs_close(fp))
+        if (vfs_file_close(fp))
                 return LOS_SPAWN_ERR_EXEC_FILE;
 
         struct libelf_state state;

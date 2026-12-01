@@ -23,6 +23,9 @@ static void handle_ref(struct los_kernel_handle *handle)
         case LOS_HANDLE_TYPE_FILE:
                 vfs_file_ref(handle->object);
                 break;
+        case LOS_HANDLE_TYPE_DIR:
+                vfs_dir_ref(handle->object);
+                break;
         case LOS_HANDLE_TYPE_PROC:
                 sched_proc_ref(handle->object);
                 break;
@@ -40,6 +43,9 @@ static void handle_unref(struct los_kernel_handle *handle)
         case LOS_HANDLE_TYPE_FILE:
                 vfs_file_unref(handle->object);
                 break;
+        case LOS_HANDLE_TYPE_DIR:
+                vfs_dir_unref(handle->object);
+                break;
         case LOS_HANDLE_TYPE_PROC:
                 sched_proc_unref(handle->object);
                 break;
@@ -55,6 +61,7 @@ handle_query_internal(const struct los_kernel_handle *h,
         case LOS_HANDLE_TYPE_NONE:
                 return LOS_HANDLE_ERR_INVALID_HANDLE;
         case LOS_HANDLE_TYPE_FILE:
+        case LOS_HANDLE_TYPE_DIR:
                 return LOS_HANDLE_ERR_TYPE;
         case LOS_HANDLE_TYPE_PROC:
                 struct los_process *proc = h->object;

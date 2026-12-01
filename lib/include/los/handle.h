@@ -12,6 +12,7 @@ enum : los_handle_t { LOS_INVALID_HANDLE = 0 };
 enum los_handle_type : uint8_t {
         LOS_HANDLE_TYPE_NONE,
         LOS_HANDLE_TYPE_FILE,
+        LOS_HANDLE_TYPE_DIR,
         LOS_HANDLE_TYPE_PROC,
 };
 

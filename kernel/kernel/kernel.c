@@ -36,7 +36,7 @@ static enum vfs_err read(const struct vfs_dev_iface *iface, size_t lba,
 static unsigned char *read_file(struct vfs_mount *mnt, const char *path)
 {
         struct vfs_file *fp = nullptr;
-        if (vfs_open(mnt->root, path, &fp)) {
+        if (vfs_file_open(mnt->root, path, &fp)) {
                 printf("Failed to open %s\n", path);
                 panic();
         }
@@ -45,11 +45,11 @@ static unsigned char *read_file(struct vfs_mount *mnt, const char *path)
                 printf("Failed to allocate %zu bytes\n", fp->node->size);
                 panic();
         }
-        if (vfs_read(fp, ret, fp->node->size, &(size_t){})) {
+        if (vfs_file_read(fp, ret, fp->node->size, &(size_t){})) {
                 printf("Failed to read %s\n", path);
                 panic();
         }
-        if (vfs_close(fp)) {
+        if (vfs_file_close(fp)) {
                 printf("Failed to close %s\n", path);
                 panic();
         }
