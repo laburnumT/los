@@ -122,7 +122,7 @@ static enum vfs_err romfs_read(struct vfs_node *node, size_t offset,
         if (!node || !buffer)
                 return VFS_ERR_INVALID_ARG;
         if (offset >= node->size)
-                return 0;
+                return VFS_ERR_OUT_OF_RANGE;
 
         size = min(size, node->size - offset);
 
