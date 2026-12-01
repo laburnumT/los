@@ -41,24 +41,23 @@ enum los_spawn_err spawn_process(const char *path, int argc, const char **argv,
         if (libelf_load_elf(file, &state))
                 return LOS_SPAWN_ERR_EXEC_FILE;
 
-        auto new_process = sched_proc_ref(sched_create_process(path,
-                                                               argc,
-                                                               argv,
-                                                               &state,
-                                                               16834,
-                                                               1,
-                                                               current->cwd,
-                                                               handle_cnt,
-                                                               handles));
+        auto new_process = sched_create_process(path,
+                                                argc,
+                                                argv,
+                                                &state,
+                                                16834,
+                                                1,
+                                                current->cwd,
+                                                handle_cnt,
+                                                handles);
         if (!new_process)
                 return LOS_SPAWN_ERR_PROCESS;
 
         los_handle_t h = handle_create(
             current->handle_table, LOS_HANDLE_TYPE_PROC, 0, new_process);
-        if (h == LOS_INVALID_HANDLE) {
-                sched_proc_unref(new_process);
+        sched_proc_unref(new_process);
+        if (h == LOS_INVALID_HANDLE)
                 return LOS_SPAWN_ERR_GENERIC;
-        }
 
         sched_add_process(new_process);
         *ret = h;

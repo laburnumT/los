@@ -79,7 +79,7 @@ sched_create_process(const char *name, int argc, const char **argv,
         new_process->state              = malloc(sizeof(*new_process->state));
         *new_process->state             = *state;
         new_process->status             = LOS_P_NEW;
-        atomic_init(&new_process->ref_cnt, 0);
+        atomic_init(&new_process->ref_cnt, 1);
 
         if (cwd)
                 atomic_fetch_add(&cwd->ref_cnt, 1);
