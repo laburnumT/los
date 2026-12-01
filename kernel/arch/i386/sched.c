@@ -119,11 +119,11 @@ void sched_arch_init_process(struct los_process *process,
                   user_stack_top,
                   argv_ptrs,
                   (argc + 1) * sizeof(*argv_ptrs));
-        user_stack_top -= sizeof(argv_ptrs);
+        user_stack_top -= sizeof(*argv_ptrs);
         mm_memcpy(process->state->address_space,
                   user_stack_top,
-                  &(uintptr_t){user_stack_top + sizeof(argv_ptrs)},
-                  sizeof(argv_ptrs));
+                  &(uintptr_t){user_stack_top + sizeof(*argv_ptrs)},
+                  sizeof(*argv_ptrs));
         user_stack_top -= sizeof(argc);
         mm_memcpy(
             process->state->address_space, user_stack_top, &argc, sizeof(argc));
