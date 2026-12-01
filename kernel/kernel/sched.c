@@ -82,13 +82,14 @@ sched_create_process(const char *name, int argc, const char **argv,
         atomic_init(&new_process->ref_cnt, 1);
 
         if (cwd)
-                atomic_fetch_add(&cwd->ref_cnt, 1);
+                vfs_node_ref(cwd);
         new_process->cwd = cwd;
 
         auto ht = handle_table_create();
         if (!ht) {
                 free(new_process->name);
                 free(new_process);
+                vfs_node_unref(cwd);
                 return nullptr;
         }
 
@@ -98,6 +99,7 @@ sched_create_process(const char *name, int argc, const char **argv,
                         free(ht);
                         free(new_process->name);
                         free(new_process);
+                        vfs_node_unref(cwd);
                         return nullptr;
                 }
                 for (size_t i = 0; i < handle_cnt; ++i) {
@@ -117,7 +119,8 @@ void sched_add_process(struct los_process *process)
         if (!process)
                 return;
         process->status = LOS_P_RUNNING;
-        pqueue          = los_queue_push(pqueue, process);
+        sched_proc_ref(process);
+        pqueue = los_queue_push(pqueue, process);
 }
 
 static void reap_processes(void)
