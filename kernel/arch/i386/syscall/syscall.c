@@ -11,7 +11,7 @@
 #include <kernel/syscall.h>
 #include <kernel/timer.h>
 
-#include <los/file.h>
+#include <los/fs.h>
 #include <los/handle.h>
 #include <los/syscall.h>
 
@@ -91,7 +91,7 @@ static uint32_t _file_open(uint32_t path, uint32_t flags, uint32_t handle,
                            [[maybe_unused]] uint32_t arg6)
 {
         return file_open((const char *)(uintptr_t)path,
-                         (enum los_file_rights)flags,
+                         (enum los_fs_rights)flags,
                          (los_handle_t *)(uintptr_t)handle);
 }
 

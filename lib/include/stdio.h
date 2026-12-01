@@ -5,17 +5,17 @@
 #include <stddef.h>
 #include <types/file.h>
 
-#include <los/file.h>
+#include <los/fs.h>
 
 #define EOF (-1)
 
-enum los_file_err los_fopen(const char *restrict filename,
-                            enum los_file_rights rights, FILE **fp);
+enum los_fs_err los_fopen(const char *restrict filename,
+                          enum los_fs_rights rights, FILE **fp);
 FILE *fopen(const char *restrict filename, const char *restrict mode);
-enum los_file_err los_fclose(struct _FILE *stream);
+enum los_fs_err los_fclose(struct _FILE *stream);
 int fclose(FILE *stream);
-enum los_file_err los_fread(void *restrict ptr, size_t size,
-                            struct _FILE *restrict stream, size_t *bytes_read);
+enum los_fs_err los_fread(void *restrict ptr, size_t size,
+                          struct _FILE *restrict stream, size_t *bytes_read);
 size_t fread(void *restrict ptr, size_t size, size_t nmemb,
              struct _FILE *restrict stream);
 int fgetc(struct _FILE *stream);

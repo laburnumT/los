@@ -9,7 +9,7 @@
 #include <string.h>
 #include <types/file.h>
 
-#include <los/file.h>
+#include <los/fs.h>
 #include <los/handle.h>
 
 struct _FILE {
@@ -18,18 +18,16 @@ struct _FILE {
 
 int k_putchar(int c);
 int k_getchar(void);
-enum los_file_err k_fopen(const char *restrict filename,
-                          enum los_file_rights rights,
-                          los_handle_t *out_handle);
-enum los_file_err k_fread(void *restrict ptr, size_t size, los_handle_t handle,
-                          size_t *bytes_read);
+enum los_fs_err k_fopen(const char *restrict filename,
+                        enum los_fs_rights rights, los_handle_t *out_handle);
+enum los_fs_err k_fread(void *restrict ptr, size_t size, los_handle_t handle,
+                        size_t *bytes_read);
 int c_putchar(int c);
 int c_getchar(void);
-enum los_file_err c_fopen(const char *restrict filename,
-                          enum los_file_rights rights,
-                          los_handle_t *out_handle);
-enum los_file_err c_fread(void *restrict ptr, size_t size, los_handle_t handle,
-                          size_t *bytes_read);
+enum los_fs_err c_fopen(const char *restrict filename,
+                        enum los_fs_rights rights, los_handle_t *out_handle);
+enum los_fs_err c_fread(void *restrict ptr, size_t size, los_handle_t handle,
+                        size_t *bytes_read);
 
 enum : uint8_t {
         FMT_LEFT_JUSTIFIED = 0x1 << 0,
@@ -443,11 +441,11 @@ int getchar(void)
         unreachable();
 }
 
-enum los_file_err los_fread(void *restrict ptr, size_t size,
-                            struct _FILE *restrict stream, size_t *bytes_read)
+enum los_fs_err los_fread(void *restrict ptr, size_t size,
+                          struct _FILE *restrict stream, size_t *bytes_read)
 {
         if (!stream)
-                return LOS_FILE_ERR_INVALID_ARG;
+                return LOS_FS_ERR_INVALID_ARG;
 
         if (__is_defined(__is_libk))
                 return k_fread(ptr, size, stream->handle, bytes_read);
@@ -524,11 +522,11 @@ int printf(const char *restrict format, ...)
         return cnt;
 }
 
-enum los_file_err los_fopen(const char *restrict filename,
-                            enum los_file_rights rights, FILE **fp)
+enum los_fs_err los_fopen(const char *restrict filename,
+                          enum los_fs_rights rights, FILE **fp)
 {
         if (!filename || !fp)
-                return LOS_FILE_ERR_INVALID_ARG;
+                return LOS_FS_ERR_INVALID_ARG;
 
         los_handle_t h;
         if (__is_defined(__is_libc)) {
@@ -543,17 +541,17 @@ enum los_file_err los_fopen(const char *restrict filename,
         }
 
         if (h == LOS_INVALID_HANDLE)
-                return LOS_FILE_ERR_GENERIC;
+                return LOS_FS_ERR_GENERIC;
 
         *fp = malloc(sizeof(**fp));
         if (!*fp) {
                 los_handle_close(h);
-                return LOS_FILE_ERR_NO_MEMORY;
+                return LOS_FS_ERR_NO_MEMORY;
         }
 
         (*fp)->handle = h;
 
-        return LOS_FILE_ERR_OK;
+        return LOS_FS_ERR_OK;
 }
 
 FILE *fopen(const char *restrict filename, const char *restrict mode)
@@ -561,10 +559,10 @@ FILE *fopen(const char *restrict filename, const char *restrict mode)
         if (!mode)
                 return nullptr;
 
-        enum los_file_rights rights = 0;
+        enum los_fs_rights rights = 0;
         for (size_t i = 0; mode[i]; ++i) {
                 if (mode[i] == 'r')
-                        rights |= LOS_FILE_RIGHT_READ;
+                        rights |= LOS_FS_RIGHT_READ;
         }
 
         FILE *fp;
@@ -574,24 +572,24 @@ FILE *fopen(const char *restrict filename, const char *restrict mode)
         return fp;
 }
 
-enum los_file_err los_fclose(struct _FILE *stream)
+enum los_fs_err los_fclose(struct _FILE *stream)
 {
         if (!stream)
-                return LOS_FILE_ERR_INVALID_ARG;
+                return LOS_FS_ERR_INVALID_ARG;
 
         switch (los_handle_close(stream->handle)) {
         case LOS_HANDLE_ERR_OK:
                 break;
         case LOS_HANDLE_ERR_RIGHTS:
-                return LOS_FILE_ERR_RIGHTS;
+                return LOS_FS_ERR_RIGHTS;
         case LOS_HANDLE_ERR_GENERIC:
         case LOS_HANDLE_ERR_INVALID_HANDLE:
         case LOS_HANDLE_ERR_TYPE:
-                return LOS_FILE_ERR_GENERIC;
+                return LOS_FS_ERR_GENERIC;
         }
         stream->handle = LOS_INVALID_HANDLE;
         free(stream);
-        return LOS_FILE_ERR_OK;
+        return LOS_FS_ERR_OK;
 }
 
 int fclose(struct _FILE *stream)

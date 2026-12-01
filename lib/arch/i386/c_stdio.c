@@ -1,4 +1,4 @@
-#include <los/file.h>
+#include <los/fs.h>
 #include <los/handle.h>
 #include <los/syscall.h>
 
@@ -15,11 +15,11 @@ __attribute__((weak)) int c_getchar(void)
         return c;
 }
 
-__attribute__((weak)) enum los_file_err c_fopen(const char *restrict filename,
-                                                enum los_file_rights rights,
-                                                los_handle_t *out_handle)
+__attribute__((weak)) enum los_fs_err c_fopen(const char *restrict filename,
+                                              enum los_fs_rights rights,
+                                              los_handle_t *out_handle)
 {
-        enum los_file_err err;
+        enum los_fs_err err;
         __asm__("int 0x80\n"
                 : "=a"(err)
                 : "a"(LOS_SYS_FILE_OPEN),
@@ -30,11 +30,11 @@ __attribute__((weak)) enum los_file_err c_fopen(const char *restrict filename,
         return err;
 }
 
-__attribute__((weak)) enum los_file_err c_fread(void *restrict ptr, size_t size,
-                                                los_handle_t handle,
-                                                size_t *bytes_read)
+__attribute__((weak)) enum los_fs_err c_fread(void *restrict ptr, size_t size,
+                                              los_handle_t handle,
+                                              size_t *bytes_read)
 {
-        enum los_file_err err;
+        enum los_fs_err err;
         __asm__("int 0x80\n"
                 : "=a"(err)
                 : "a"(LOS_SYS_FILE_READ),
