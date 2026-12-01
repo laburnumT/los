@@ -169,6 +169,9 @@ void *realloc(void *ptr, size_t size)
 
 void free(void *ptr)
 {
+        if (!ptr)
+                return;
+
         struct mm_header *h = get_header(ptr);
         size_t h_size       = h->size + sizeof(*h);
         uintptr_t addr      = (uintptr_t)h;
