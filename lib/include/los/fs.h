@@ -1,7 +1,11 @@
 #ifndef LOS_LIB_FS_H
 #define LOS_LIB_FS_H
 
+#include <stddef.h>
 #include <stdint.h>
+#include <types/file.h>
+
+struct los_dir;
 
 enum los_fs_err {
         LOS_FS_ERR_OK = 0,
@@ -28,5 +32,17 @@ struct los_dir_entry {
         enum los_fs_filetype type;
         char *name;
 };
+
+enum los_fs_err los_fopen(const char *restrict filename,
+                          enum los_fs_rights rights, FILE **fp);
+enum los_fs_err los_fclose(struct _FILE *stream);
+enum los_fs_err los_fread(void *restrict ptr, size_t size,
+                          struct _FILE *restrict stream, size_t *bytes_read);
+
+enum los_fs_err los_dir_open(const char *path, enum los_fs_rights rights,
+                             struct los_dir **dir);
+enum los_fs_err los_dir_close(struct los_dir *dir);
+enum los_fs_err los_dir_read(struct los_dir *dir, struct los_dir_entry *entry,
+                             size_t n);
 
 #endif

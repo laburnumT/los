@@ -1,7 +1,9 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <string.h>
 
+#include <kernel/fs/dir.h>
 #include <kernel/fs/file.h>
 #include <kernel/handle.h>
 #include <kernel/interrupt.h>
@@ -95,6 +97,45 @@ static uint32_t _file_open(uint32_t path, uint32_t flags, uint32_t handle,
                          (los_handle_t *)(uintptr_t)handle);
 }
 
+static uint32_t _dir_open(uint32_t path, uint32_t flags, uint32_t handle,
+                          [[maybe_unused]] uint32_t arg4,
+                          [[maybe_unused]] uint32_t arg5,
+                          [[maybe_unused]] uint32_t arg6)
+{
+        return dir_open((const char *)path,
+                        (enum los_fs_rights)flags,
+                        (los_handle_t *)handle);
+}
+
+static enum los_fs_err _dir_read_helper(los_handle_t handle,
+                                        struct los_dir_entry *c_entry, size_t n)
+{
+        if (!c_entry || !c_entry->name)
+                return LOS_FS_ERR_INVALID_ARG;
+
+        struct los_dir_entry k_entry;
+        auto err = dir_read(handle, &k_entry);
+        if (err)
+                return err;
+        if (!n) {
+                strcpy(c_entry->name, k_entry.name);
+        } else {
+                strncpy(c_entry->name, k_entry.name, n);
+                c_entry->name[n] = '\0';
+        }
+
+        return LOS_FS_ERR_OK;
+}
+
+static uint32_t _dir_read(uint32_t handle, uint32_t entry, uint32_t n,
+                          [[maybe_unused]] uint32_t arg4,
+                          [[maybe_unused]] uint32_t arg5,
+                          [[maybe_unused]] uint32_t arg6)
+{
+        return _dir_read_helper(
+            (los_handle_t)handle, (struct los_dir_entry *)entry, (size_t)n);
+}
+
 static uint32_t _spawn(uint32_t path, uint32_t argc, uint32_t argv,
                        uint32_t handle_cnt, uint32_t handles,
                        uint32_t out_handle)
@@ -143,6 +184,8 @@ static uint32_t (*syscall_funcs[])(uint32_t arg1, uint32_t arg2, uint32_t arg3,
     [LOS_SYS_SPAWN]        = _spawn,
     [LOS_SYS_HANDLE_QUERY] = _handle_query,
     [LOS_SYS_HANDLE_CLOSE] = _handle_close,
+    [LOS_SYS_DIR_OPEN]     = _dir_open,
+    [LOS_SYS_DIR_READ]     = _dir_read,
 };
 
 static void interrupt_irq_128(struct interrupt_stack_frame *frame)

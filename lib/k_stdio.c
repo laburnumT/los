@@ -1,6 +1,6 @@
 #include <stddef.h>
-#include <types/file.h>
 
+#include <kernel/fs/dir.h>
 #include <kernel/fs/file.h>
 
 #include <los/fs.h>
@@ -16,4 +16,15 @@ enum los_fs_err k_fread(void *restrict ptr, size_t size, los_handle_t handle,
                         size_t *bytes_read)
 {
         return file_read(handle, ptr, size, bytes_read);
+}
+
+enum los_fs_err k_dir_open(const char *restrict path, enum los_fs_rights rights,
+                           los_handle_t *out_handle)
+{
+        return dir_open(path, rights, out_handle);
+}
+
+enum los_fs_err k_dir_read(los_handle_t handle, struct los_dir_entry *entry)
+{
+        return dir_read(handle, entry);
 }

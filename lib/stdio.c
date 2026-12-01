@@ -16,18 +16,29 @@ struct _FILE {
         los_handle_t handle;
 };
 
+struct los_dir {
+        los_handle_t handle;
+};
+
 int k_putchar(int c);
 int k_getchar(void);
 enum los_fs_err k_fopen(const char *restrict filename,
                         enum los_fs_rights rights, los_handle_t *out_handle);
 enum los_fs_err k_fread(void *restrict ptr, size_t size, los_handle_t handle,
                         size_t *bytes_read);
+enum los_fs_err k_dir_open(const char *restrict path, enum los_fs_rights rights,
+                           los_handle_t *out_handle);
+enum los_fs_err k_dir_read(los_handle_t handle, struct los_dir_entry *entry);
 int c_putchar(int c);
 int c_getchar(void);
 enum los_fs_err c_fopen(const char *restrict filename,
                         enum los_fs_rights rights, los_handle_t *out_handle);
 enum los_fs_err c_fread(void *restrict ptr, size_t size, los_handle_t handle,
                         size_t *bytes_read);
+enum los_fs_err c_dir_open(const char *restrict path, enum los_fs_rights rights,
+                           los_handle_t *out_handle);
+enum los_fs_err c_dir_read(los_handle_t handle, struct los_dir_entry *entry,
+                           size_t n);
 
 enum : uint8_t {
         FMT_LEFT_JUSTIFIED = 0x1 << 0,

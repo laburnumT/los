@@ -1,3 +1,5 @@
+#include <stddef.h>
+
 #include <los/fs.h>
 #include <los/handle.h>
 #include <los/syscall.h>
@@ -42,6 +44,29 @@ __attribute__((weak)) enum los_fs_err c_fread(void *restrict ptr, size_t size,
                   "c"(ptr),
                   "d"(size),
                   "S"(bytes_read)
+                : "memory");
+        return err;
+}
+
+__attribute__((weak)) enum los_fs_err c_dir_open(const char *restrict path,
+                                                 enum los_fs_rights rights,
+                                                 los_handle_t *out_handle)
+{
+        enum los_fs_err err;
+        __asm__("int 0x80\n"
+                : "=a"(err)
+                : "a"(LOS_SYS_DIR_OPEN), "b"(path), "c"(rights), "d"(out_handle)
+                : "memory");
+        return err;
+}
+
+__attribute__((weak)) enum los_fs_err
+c_dir_read(los_handle_t handle, struct los_dir_entry *entry, size_t n)
+{
+        enum los_fs_err err;
+        __asm__("int 0x80\n"
+                : "=a"(err)
+                : "a"(LOS_SYS_DIR_READ), "b"(handle), "c"(entry), "d"(n)
                 : "memory");
         return err;
 }

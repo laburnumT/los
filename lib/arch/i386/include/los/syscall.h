@@ -15,6 +15,8 @@ enum : uint32_t {
         LOS_SYS_SPAWN,
         LOS_SYS_HANDLE_QUERY,
         LOS_SYS_HANDLE_CLOSE,
+        LOS_SYS_DIR_OPEN,
+        LOS_SYS_DIR_READ,
 };
 
 #endif
