@@ -78,11 +78,11 @@ static void tty_putentryat(unsigned char c, uint8_t colour, size_t x, size_t y)
 
 static void tty_scroll(void)
 {
-        if (terminal_column == VGA_WIDTH) {
-                terminal_column = 0;
+        if (terminal_column >= VGA_WIDTH) {
+                terminal_column %= VGA_WIDTH;
                 ++terminal_row;
         }
-        if (terminal_row == VGA_HEIGHT) {
+        for (; terminal_row >= VGA_HEIGHT;) {
                 --terminal_row;
                 for (size_t row = 1; row < VGA_HEIGHT; ++row) {
                         for (size_t col = 0; col < VGA_WIDTH; ++col) {
