@@ -25,6 +25,10 @@
 struct boot_info {
         size_t mod_cnt;
         uintptr_t mod_addr;
+        struct reserved {
+                uintptr_t addr;
+                size_t len;
+        } *reserved;
 };
 
 struct mb_module {
@@ -33,6 +37,54 @@ struct mb_module {
         uintptr_t string;
         unsigned char reserved[4];
 } __attribute__((packed));
+
+static void get_reserved_addresses(struct boot_info *bi)
+{
+        if (!bi->mod_cnt)
+                return;
+
+        struct mb_module *modules =
+            mm_alloc_addr((void *)bi->mod_addr, MM_GP_READ | MM_GP_KERNEL);
+
+        for (size_t i = 0; i < bi->mod_cnt; ++i) {
+                auto mod                 = modules[i];
+                struct reserved reserved = {.addr = mod.mod_start,
+                                            .len = mod.mod_end - mod.mod_start};
+                los_arr_append(bi->reserved, reserved);
+        }
+
+        mm_free_page_active(modules, 1);
+}
+
+static uint8_t has_overlap(uint64_t a_start, uint64_t a_end, uint64_t b_start,
+                           uint64_t b_end)
+{
+        return (a_start >= b_start && a_start <= b_end) ||
+               (b_start >= a_start && b_start <= a_end);
+}
+
+static void add_memory_check_reserved(uint64_t addr, uint64_t size,
+                                      struct reserved *reserved)
+{
+        uint64_t pages = size / (uint64_t)MM_PAGE_SIZE;
+        for (uint64_t i = 0; i < pages; ++i) {
+                uint8_t overlaps = 0;
+                for (size_t res_idx = 0; res_idx < los_arr_len(reserved);
+                     ++res_idx) {
+                        if (has_overlap(
+                                reserved[res_idx].addr,
+                                reserved[res_idx].addr + reserved[res_idx].len,
+                                addr + i * (uint64_t)MM_PAGE_SIZE,
+                                addr + (i + 1) * (uint64_t)MM_PAGE_SIZE)) {
+                                overlaps = 1;
+                                break;
+                        }
+                }
+                if (!overlaps)
+                        mm_add_memory(addr + i * (uint64_t)MM_PAGE_SIZE,
+                                      MM_PAGE_SIZE);
+        }
+}
 
 static void get_boot_info_1(uintptr_t mb_info_loc, struct boot_info *bi)
 {
@@ -55,13 +107,15 @@ static void get_boot_info_1(uintptr_t mb_info_loc, struct boot_info *bi)
                 bi->mod_cnt  = mb_info->mods_count;
                 bi->mod_addr = mb_info->mods_count ? mb_info->mods_addr
                                                    : (uintptr_t)(void *)nullptr;
+                get_reserved_addresses(bi);
         }
         if (mb_info->flags & INIT_MB_MMAP) {
                 for (uintptr_t offset = 0; offset < mb_info->mmap_length;) {
                         struct multiboot_mmap_entry *mme = mm_alloc_addr(
                             (void *)(mb_info->mmap_addr + offset), MM_GP_READ);
                         if (mme->type == INIT_MB_MEM_AVAILABLE)
-                                mm_add_memory(mme->addr, mme->len);
+                                add_memory_check_reserved(
+                                    mme->addr, mme->len, bi->reserved);
 
                         offset += mme->size + sizeof(mme->size);
                         mm_free_page_active(mme, 1);
@@ -87,17 +141,17 @@ static void get_boot_info(uintptr_t mb_info_loc, uint32_t magic,
         }
 }
 
-static struct module *parse_modules(size_t mod_cnt, uintptr_t mod_addr)
+static struct module *parse_modules(struct boot_info *bi)
 {
-        if (!mod_cnt)
+        if (!bi->mod_cnt)
                 return nullptr;
 
         struct module *ret = nullptr;
 
         struct mb_module *modules =
-            mm_alloc_addr((void *)mod_addr, MM_GP_READ | MM_GP_KERNEL);
+            mm_alloc_addr((void *)bi->mod_addr, MM_GP_READ | MM_GP_KERNEL);
 
-        for (size_t i = 0; i < mod_cnt; ++i) {
+        for (size_t i = 0; i < bi->mod_cnt; ++i) {
                 auto mod               = modules[i];
                 struct module mod_info = {.type = MOD_BYTES, .addr = nullptr};
                 if (mod.string) {
@@ -179,7 +233,7 @@ struct module *init_arch(void *mb_info_loc, uint32_t magic)
         timer_init(LOS_TIMER_FREQUENCY);
         puts("Set up timer");
 
-        auto mods = parse_modules(bi.mod_cnt, bi.mod_addr);
+        auto mods = parse_modules(&bi);
 
         puts("Finished setting up arch");
 
