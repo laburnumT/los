@@ -70,6 +70,7 @@ enum los_fs_err dir_open(const char *path, enum los_fs_rights rights,
         case VFS_ERR_CHECKSUM:
         case VFS_ERR_BUSY:
         case VFS_ERR_OUT_OF_RANGE:
+        case VFS_ERR_FEAT_NOT_SUPPORTED:
                 return LOS_FS_ERR_GENERIC;
         }
 

@@ -28,6 +28,7 @@ enum vfs_err {
         VFS_ERR_CHECKSUM,
         VFS_ERR_BUSY,
         VFS_ERR_OUT_OF_RANGE,
+        VFS_ERR_FEAT_NOT_SUPPORTED,
 };
 
 struct vfs_dev_iface {
