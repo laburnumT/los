@@ -5,13 +5,14 @@
 #include <kernel/fs/vfs.h>
 #include <kernel/handle.h>
 #include <kernel/sched.h>
+#include <kernel/spawn.h>
 
 #include <los/handle.h>
 #include <los/spawn.h>
 
-enum los_spawn_err spawn_process(const char *path, int argc, const char **argv,
-                                 size_t handle_cnt, const los_handle_t *handles,
-                                 los_handle_t *ret)
+enum los_spawn_err spawn_process(const char *path, size_t argc,
+                                 const char **argv, size_t handle_cnt,
+                                 const los_handle_t *handles, los_handle_t *ret)
 {
         auto current = sched_get_current();
 

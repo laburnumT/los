@@ -14,7 +14,7 @@ enum los_spawn_err : uint32_t {
         LOS_SPAWN_ERR_PROCESS,
 };
 
-enum los_spawn_err los_spawn(const char *path, int argc, const char **argv,
+enum los_spawn_err los_spawn(const char *path, size_t argc, const char **argv,
                              size_t handle_cnt, const los_handle_t *handles,
                              los_handle_t *out_handle);
 

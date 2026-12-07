@@ -141,7 +141,7 @@ static uint32_t _spawn(uint32_t path, uint32_t argc, uint32_t argv,
                        uint32_t out_handle)
 {
         return spawn_process((const char *)path,
-                             (int)argc,
+                             (size_t)argc,
                              (const char **)argv,
                              (size_t)handle_cnt,
                              (const los_handle_t *)handles,
