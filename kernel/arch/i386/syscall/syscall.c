@@ -1,6 +1,9 @@
+#include <_helper.h>
+#include <mm/mm.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include <kernel/fs/dir.h>
@@ -15,6 +18,7 @@
 
 #include <los/fs.h>
 #include <los/handle.h>
+#include <los/spawn.h>
 #include <los/syscall.h>
 
 #include "context.h"
@@ -45,8 +49,34 @@ static uint32_t _read_from_file(uint32_t handle, uint32_t buff, uint32_t count,
                                 [[maybe_unused]] uint32_t arg5,
                                 [[maybe_unused]] uint32_t arg6)
 {
-        return file_read(
-            (los_handle_t)handle, (void *)buff, count, (size_t *)bytes_read);
+        if (!count || !(void *)bytes_read)
+                return LOS_FS_ERR_INVALID_ARG;
+
+        void *k_buff = malloc(count);
+        if (!k_buff)
+                return LOS_FS_ERR_NO_MEMORY;
+
+        defer
+        {
+                free(k_buff);
+        };
+
+        size_t k_bytes_read = 0;
+
+        auto err =
+            file_read((los_handle_t)handle, k_buff, count, &k_bytes_read);
+        if (err)
+                return err;
+
+        if (mm_copy_to_user((uintptr_t)buff, k_buff, k_bytes_read) !=
+            k_bytes_read)
+                return LOS_FS_ERR_GENERIC;
+        if (mm_copy_to_user((uintptr_t)bytes_read,
+                            &k_bytes_read,
+                            sizeof(k_bytes_read)) != sizeof(k_bytes_read))
+                return LOS_FS_ERR_GENERIC;
+
+        return err;
 }
 
 static uint32_t _alloc(uint32_t cnt, uint32_t attributes,
@@ -55,7 +85,7 @@ static uint32_t _alloc(uint32_t cnt, uint32_t attributes,
                        [[maybe_unused]] uint32_t arg5,
                        [[maybe_unused]] uint32_t arg6)
 {
-        return (uint32_t)mm_alloc_pages(cnt, attributes);
+        return (uint32_t)mm_alloc_pages((size_t)cnt, (enum mm_gp)attributes);
 }
 
 static uint32_t _sleep(uint32_t millis, [[maybe_unused]] uint32_t arg2,
@@ -64,7 +94,7 @@ static uint32_t _sleep(uint32_t millis, [[maybe_unused]] uint32_t arg2,
                        [[maybe_unused]] uint32_t arg5,
                        [[maybe_unused]] uint32_t arg6)
 {
-        timer_sleep(millis);
+        timer_sleep((size_t)millis);
         return 0;
 }
 
@@ -87,42 +117,110 @@ static uint32_t _exit(uint32_t status, [[maybe_unused]] uint32_t arg2,
         return 0;
 }
 
-static uint32_t _file_open(uint32_t path, uint32_t flags, uint32_t handle,
+static uint32_t _file_open(uint32_t path, uint32_t flags, uint32_t out_handle,
                            [[maybe_unused]] uint32_t arg4,
                            [[maybe_unused]] uint32_t arg5,
                            [[maybe_unused]] uint32_t arg6)
 {
-        return file_open((const char *)(uintptr_t)path,
-                         (enum los_fs_rights)flags,
-                         (los_handle_t *)(uintptr_t)handle);
+        if (!(void *)path || !(void *)out_handle)
+                return LOS_FS_ERR_INVALID_ARG;
+
+        char *k_path = mm_strdup_from_user(path, 0);
+        if (!k_path)
+                return LOS_FS_ERR_GENERIC;
+
+        defer
+        {
+                free(k_path);
+        };
+
+        los_handle_t k_handle = LOS_INVALID_HANDLE;
+
+        auto err = file_open(k_path, (enum los_fs_rights)flags, &k_handle);
+
+        if (mm_copy_to_user((uintptr_t)out_handle,
+                            &k_handle,
+                            sizeof(k_handle)) != sizeof(k_handle))
+                return LOS_FS_ERR_GENERIC;
+
+        return err;
 }
 
-static uint32_t _dir_open(uint32_t path, uint32_t flags, uint32_t handle,
+static uint32_t _dir_open(uint32_t path, uint32_t flags, uint32_t out_handle,
                           [[maybe_unused]] uint32_t arg4,
                           [[maybe_unused]] uint32_t arg5,
                           [[maybe_unused]] uint32_t arg6)
 {
-        return dir_open((const char *)path,
-                        (enum los_fs_rights)flags,
-                        (los_handle_t *)handle);
+        if (!(void *)path || !(void *)out_handle)
+                return LOS_FS_ERR_INVALID_ARG;
+
+        char *k_path = mm_strdup_from_user(path, 0);
+        if (!k_path)
+                return LOS_FS_ERR_GENERIC;
+
+        defer
+        {
+                free(k_path);
+        };
+
+        los_handle_t k_handle = LOS_INVALID_HANDLE;
+
+        auto err = dir_open(k_path, (enum los_fs_rights)flags, &k_handle);
+
+        if (mm_copy_to_user((uintptr_t)out_handle,
+                            &k_handle,
+                            sizeof(k_handle)) != sizeof(k_handle))
+                return LOS_FS_ERR_GENERIC;
+
+        return err;
 }
 
 static enum los_fs_err _dir_read_helper(los_handle_t handle,
                                         struct los_dir_entry *c_entry, size_t n)
 {
-        if (!c_entry || !c_entry->name)
+        if (!c_entry || n == 1)
                 return LOS_FS_ERR_INVALID_ARG;
 
-        struct los_dir_entry k_entry;
-        auto err = dir_read(handle, &k_entry);
+        struct los_dir_entry user_cpy;
+        if (mm_copy_from_user(&user_cpy,
+                              (uintptr_t)c_entry,
+                              sizeof(user_cpy)) != sizeof(user_cpy))
+                return LOS_FS_ERR_GENERIC;
+
+        if (!user_cpy.name)
+                return LOS_FS_ERR_INVALID_ARG;
+
+        struct los_dir_entry k_entry = {};
+        auto err                     = dir_read(handle, &k_entry);
         if (err)
                 return err;
-        if (!n) {
-                strcpy(c_entry->name, k_entry.name);
-        } else {
-                strncpy(c_entry->name, k_entry.name, n);
-                c_entry->name[n] = '\0';
-        }
+
+        if (!k_entry.name)
+                return LOS_FS_ERR_GENERIC;
+
+        defer
+        {
+                free(k_entry.name);
+        };
+
+        size_t len     = strlen(k_entry.name);
+        size_t to_copy = n ? min(len, n - 1) : len;
+        if (to_copy > 0 &&
+            mm_copy_to_user((uintptr_t)user_cpy.name, k_entry.name, to_copy) !=
+                to_copy)
+                return LOS_FS_ERR_GENERIC;
+
+        char nul = '\0';
+        if (mm_copy_to_user((uintptr_t)user_cpy.name + to_copy * sizeof(nul),
+                            &nul,
+                            sizeof(nul)) != sizeof(nul))
+                return LOS_FS_ERR_GENERIC;
+
+        if (mm_copy_to_user((uintptr_t)c_entry +
+                                offsetof(typeof(*c_entry), type),
+                            &k_entry.type,
+                            sizeof(k_entry.type)) != sizeof(k_entry.type))
+                return LOS_FS_ERR_GENERIC;
 
         return LOS_FS_ERR_OK;
 }
@@ -140,12 +238,90 @@ static uint32_t _spawn(uint32_t path, uint32_t argc, uint32_t argv,
                        uint32_t handle_cnt, uint32_t handles,
                        uint32_t out_handle)
 {
-        return spawn_process((const char *)path,
-                             (size_t)argc,
-                             (const char **)argv,
-                             (size_t)handle_cnt,
-                             (const los_handle_t *)handles,
-                             (los_handle_t *)out_handle);
+        if (!(void *)path || !(void *)out_handle)
+                return LOS_SPAWN_ERR_INVALID_ARG;
+
+        if ((size_t)argc > SIZE_MAX / sizeof(uintptr_t) - 1)
+                return LOS_SPAWN_ERR_INVALID_ARG;
+
+        char *k_path = mm_strdup_from_user((uintptr_t)path, 0);
+        if (!k_path)
+                return LOS_SPAWN_ERR_GENERIC;
+
+        defer
+        {
+                free(k_path);
+        };
+
+        size_t argv_size  = (size_t)argc * sizeof(uintptr_t);
+        uintptr_t *u_argv = argv_size ? malloc(argv_size) : nullptr;
+        if (argv_size && !u_argv)
+                return LOS_SPAWN_ERR_NO_MEMORY;
+
+        defer
+        {
+                free(u_argv);
+        };
+
+        if (mm_copy_from_user(u_argv, (uintptr_t)argv, argv_size) != argv_size)
+                return LOS_SPAWN_ERR_GENERIC;
+
+        char **k_argv = malloc(((size_t)argc + 1) * sizeof(*k_argv));
+        if (!k_argv)
+                return LOS_SPAWN_ERR_NO_MEMORY;
+
+        for (size_t i = 0; i < (size_t)argc; ++i) {
+                k_argv[i] = mm_strdup_from_user(u_argv[i], 0);
+                if (!k_argv[i]) {
+                        for (size_t j = 0; j < i; ++j)
+                                free(k_argv[j]);
+                        free(k_argv);
+                        return LOS_SPAWN_ERR_GENERIC;
+                }
+        }
+
+        k_argv[(size_t)argc] = nullptr;
+
+        defer
+        {
+                for (size_t i = 0; i < (size_t)argc; ++i)
+                        free(k_argv[i]);
+
+                free(k_argv);
+        };
+
+        size_t handles_size     = (size_t)handle_cnt * sizeof(los_handle_t);
+        los_handle_t *k_handles = handles_size ? malloc(handles_size) : nullptr;
+        if (handles_size && !k_handles)
+                return LOS_SPAWN_ERR_NO_MEMORY;
+
+        defer
+        {
+                free(k_handles);
+        };
+
+        if (handles_size &&
+            mm_copy_from_user(k_handles, (uintptr_t)handles, handles_size) !=
+                handles_size)
+                return LOS_SPAWN_ERR_GENERIC;
+
+        los_handle_t k_out_handle = LOS_INVALID_HANDLE;
+
+        auto err = spawn_process(k_path,
+                                 (size_t)argc,
+                                 (const char **)k_argv,
+                                 (size_t)handle_cnt,
+                                 k_handles,
+                                 &k_out_handle);
+        if (err)
+                return err;
+
+        if (mm_copy_to_user((uintptr_t)out_handle,
+                            &k_out_handle,
+                            sizeof(k_out_handle)) != sizeof(k_out_handle))
+                return LOS_SPAWN_ERR_GENERIC;
+
+        return err;
 }
 
 static uint32_t _handle_query(uint32_t handle, uint32_t out_info,
@@ -154,10 +330,24 @@ static uint32_t _handle_query(uint32_t handle, uint32_t out_info,
                               [[maybe_unused]] uint32_t arg5,
                               [[maybe_unused]] uint32_t arg6)
 {
+        if (!(void *)out_info)
+                return LOS_HANDLE_ERR_INVALID_ARG;
+
         auto current = sched_get_current();
-        return handle_query(current->handle_table,
-                            (los_handle_t)handle,
-                            (struct los_handle_info *)out_info);
+
+        struct los_handle_info k_out_info;
+
+        auto err = handle_query(
+            current->handle_table, (los_handle_t)handle, &k_out_info);
+        if (err)
+                return err;
+
+        if (mm_copy_to_user((uintptr_t)out_info,
+                            &k_out_info,
+                            sizeof(k_out_info)) != sizeof(k_out_info))
+                return LOS_HANDLE_ERR_GENERIC;
+
+        return err;
 }
 
 static uint32_t _handle_close(uint32_t handle, [[maybe_unused]] uint32_t arg2,
@@ -192,7 +382,8 @@ static void interrupt_irq_128(struct interrupt_stack_frame *frame)
 {
         interrupt_enable();
         sched_arch_save_frame(frame);
-        if (frame->eax >= sizeof(syscall_funcs) / sizeof(*syscall_funcs))
+        if (frame->eax >= sizeof(syscall_funcs) / sizeof(*syscall_funcs) ||
+            !syscall_funcs[frame->eax])
                 return;
 
         frame->eax = syscall_funcs[frame->eax](frame->ebx,
