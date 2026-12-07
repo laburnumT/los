@@ -422,6 +422,120 @@ static void mm_free_page_internal(struct page_table_entry *pte,
         pte->val = 0;
 }
 
+static uint8_t is_mapped_in_user(uintptr_t ptr, size_t n,
+                                 enum ptde_attributes attr)
+{
+        if (!n)
+                return 1;
+        if (!(void *)ptr || n - 1 > UINTPTR_MAX - ptr)
+                return 0;
+
+        uintptr_t end_ptr = ptr + n - 1;
+
+        auto pd_idx_high = get_pde_index_from_address(end_ptr);
+        if (pd_idx_high >= 768)
+                return 0;
+
+        uintptr_t page_start = ptr & ~(uintptr_t)(MM_PAGE_SIZE - 1);
+        uintptr_t page_end   = end_ptr & ~(uintptr_t)(MM_PAGE_SIZE - 1);
+
+        attr |= PTDE_PRESENT | PTDE_USER_MODE;
+        for (uintptr_t addr = page_start;; addr += MM_PAGE_SIZE) {
+                size_t pd_idx = get_pde_index_from_address(addr);
+                auto pde      = active_address_space->pd + pd_idx;
+                if (!is_subset_rough(pde->attributes, attr))
+                        return 0;
+
+                size_t pt_idx = get_pte_index_from_address(addr);
+                auto pte      = get_pt_virt(pd_idx) + pt_idx;
+
+                if (!is_subset_rough(pte->attributes, attr))
+                        return 0;
+
+                if (addr == page_end)
+                        break;
+        }
+
+        return 1;
+}
+
+size_t mm_copy_from_user(void *dest, uintptr_t src, size_t n)
+{
+        if (!dest && n > 0)
+                return 0;
+        if (!is_mapped_in_user(src, n, 0))
+                return 0;
+
+        memcpy(dest, (void *)src, n);
+
+        return n;
+}
+
+char *mm_strdup_from_user(uintptr_t src, size_t max_len)
+{
+        if (!(void *)src)
+                return nullptr;
+
+        size_t ret_size = 20;
+        char *ret       = malloc(ret_size * sizeof(*ret));
+        if (!ret)
+                return nullptr;
+
+        size_t chunk = 20;
+
+        for (size_t total = 0;;) {
+                uintptr_t addr = src + total;
+                if (addr < src) {
+                        free(ret);
+                        return nullptr;
+                }
+
+                size_t remaining_in_page =
+                    MM_PAGE_SIZE - (addr & (MM_PAGE_SIZE - 1));
+
+                size_t to_copy = min(chunk, remaining_in_page);
+
+                if (max_len && total + to_copy >= max_len) {
+                        free(ret);
+                        return nullptr;
+                }
+
+                while (total + to_copy >= ret_size) {
+                        ret_size += chunk;
+                        auto tmp = realloc(ret, ret_size);
+                        if (!tmp) {
+                                free(ret);
+                                return nullptr;
+                        }
+                        ret = tmp;
+                }
+
+                if (mm_copy_from_user(ret + total, addr, to_copy) != to_copy) {
+                        free(ret);
+                        return nullptr;
+                }
+
+                for (size_t i = 0; i < to_copy; ++i) {
+                        if (ret[total + i] == '\0')
+                                return ret;
+                }
+
+                total += to_copy;
+        }
+}
+
+size_t mm_copy_to_user(uintptr_t dest, void *src, size_t n)
+{
+        if (!src && n > 0)
+                return 0;
+        if (!is_mapped_in_user(dest, n, PTDE_WRITE))
+                return 0;
+
+        memcpy((void *)dest, src, n);
+
+        return n;
+}
+
 void mm_free_page_active(void *addr, uint8_t phys_alloc)
 {
         struct page_table_entry *pte = get_pte_from_address((uintptr_t)addr);

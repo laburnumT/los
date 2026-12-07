@@ -27,4 +27,8 @@ int mm_map_page(struct mm_struct *space, uintptr_t virt_addr,
 int mm_map_range(struct mm_struct *space, uintptr_t vaddr, uintptr_t paddr,
                  size_t cnt, enum mm_gp attributes);
 
+size_t mm_copy_to_user(uintptr_t dest, void *src, size_t n);
+size_t mm_copy_from_user(void *dest, uintptr_t src, size_t n);
+char *mm_strdup_from_user(uintptr_t src, size_t max_len);
+
 #endif
