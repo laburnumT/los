@@ -22,6 +22,7 @@ enum los_handle_err : uint32_t {
         LOS_HANDLE_ERR_RIGHTS,
         LOS_HANDLE_ERR_INVALID_HANDLE,
         LOS_HANDLE_ERR_TYPE,
+        LOS_HANDLE_ERR_INVALID_ARG,
 };
 
 struct los_handle_proc_info {
