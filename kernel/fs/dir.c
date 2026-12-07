@@ -1,6 +1,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include <kernel/fs/dir.h>
 #include <kernel/fs/vfs.h>
 #include <kernel/handle.h>
 #include <kernel/sched.h>
