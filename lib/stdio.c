@@ -596,6 +596,7 @@ enum los_fs_err los_fclose(struct _FILE *stream)
         case LOS_HANDLE_ERR_GENERIC:
         case LOS_HANDLE_ERR_INVALID_HANDLE:
         case LOS_HANDLE_ERR_TYPE:
+        case LOS_HANDLE_ERR_INVALID_ARG:
                 return LOS_FS_ERR_GENERIC;
         }
         stream->handle = LOS_INVALID_HANDLE;
@@ -609,4 +610,67 @@ int fclose(struct _FILE *stream)
                 return EOF;
 
         return 0;
+}
+
+enum los_fs_err los_dir_open(const char *restrict path,
+                             enum los_fs_rights rights, struct los_dir **dir)
+{
+        if (!path || !dir)
+                return LOS_FS_ERR_INVALID_ARG;
+
+        los_handle_t h;
+        if (__is_defined(__is_libc)) {
+                auto err = c_dir_open(path, rights, &h);
+                if (err)
+                        return err;
+        }
+        if (__is_defined(__is_libk)) {
+                auto err = k_dir_open(path, rights, &h);
+                if (err)
+                        return err;
+        }
+
+        if (h == LOS_INVALID_HANDLE)
+                return LOS_FS_ERR_GENERIC;
+
+        *dir = malloc(sizeof(**dir));
+        if (!*dir) {
+                los_handle_close(h);
+                return LOS_FS_ERR_NO_MEMORY;
+        }
+        (*dir)->handle = h;
+        return LOS_FS_ERR_OK;
+}
+
+enum los_fs_err los_dir_close(struct los_dir *dir)
+{
+        if (!dir)
+                return LOS_FS_ERR_INVALID_ARG;
+
+        switch (los_handle_close(dir->handle)) {
+        case LOS_HANDLE_ERR_OK:
+                break;
+        case LOS_HANDLE_ERR_RIGHTS:
+                return LOS_FS_ERR_RIGHTS;
+        case LOS_HANDLE_ERR_GENERIC:
+        case LOS_HANDLE_ERR_INVALID_HANDLE:
+        case LOS_HANDLE_ERR_TYPE:
+        case LOS_HANDLE_ERR_INVALID_ARG:
+                return LOS_FS_ERR_GENERIC;
+        }
+        dir->handle = LOS_INVALID_HANDLE;
+        free(dir);
+        return LOS_FS_ERR_OK;
+}
+
+enum los_fs_err los_dir_read(struct los_dir *dir, struct los_dir_entry *entry,
+                             size_t n)
+{
+        if (!dir)
+                return LOS_FS_ERR_INVALID_ARG;
+
+        if (__is_defined(__is_libk))
+                return k_dir_read(dir->handle, entry);
+        if (__is_defined(__is_libc))
+                return c_dir_read(dir->handle, entry, n);
 }
