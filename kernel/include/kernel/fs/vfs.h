@@ -35,9 +35,8 @@ struct vfs_dev_iface {
         size_t block_size;
         union {
                 void *ptr;
-                size_t offset;
         } private;
-        enum vfs_err (*read)(const struct vfs_dev_iface *iface, size_t lba,
+        enum vfs_err (*read)(const struct vfs_dev_iface *iface, uint64_t lba,
                              size_t count, void *buffer, size_t *bytes_read);
 };
 
@@ -51,14 +50,14 @@ struct vfs_mount {
 
 struct vfs_node {
         enum vfs_filetype type;
-        size_t size;
+        uint64_t size;
         const struct vfs_ops *ops;
         struct vfs_mount *mnt;
         union {
                 void *ptr;
                 size_t offset;
         } private;
-        size_t vfs_id;
+        uint64_t vfs_id;
         atomic_size_t ref_cnt;
 };
 
@@ -68,8 +67,8 @@ struct vfs_dir_entry {
 };
 
 struct vfs_ops {
-        enum vfs_err (*read)(struct vfs_node *node, size_t offset, size_t size,
-                             void *buffer, size_t *bytes_read);
+        enum vfs_err (*read)(struct vfs_node *node, uint64_t offset,
+                             size_t size, void *buffer, size_t *bytes_read);
         enum vfs_err (*lookup)(struct vfs_node *node, const char *name,
                                struct vfs_node **ret);
         enum vfs_err (*dir_read)(struct vfs_node *node, size_t *idx,
@@ -78,7 +77,7 @@ struct vfs_ops {
 
 struct vfs_file {
         struct vfs_node *node;
-        size_t offset;
+        uint64_t offset;
         atomic_size_t ref_cnt;
 };
 
@@ -105,12 +104,12 @@ enum vfs_err vfs_dir_close(struct vfs_dir *dir);
 enum vfs_err vfs_dir_read(struct vfs_dir *dir, struct vfs_dir_entry **ret);
 void vfs_dir_entry_free(struct vfs_dir_entry *entry);
 
-enum vfs_err vfs_iface_read_bytes(struct vfs_dev_iface *iface, size_t offset,
+enum vfs_err vfs_iface_read_bytes(struct vfs_dev_iface *iface, uint64_t offset,
                                   size_t size, void *buffer,
                                   size_t *bytes_read);
 
 struct vfs_node *vfs_lookup_table_find(const struct vfs_mount *mnt,
-                                       size_t vfs_id);
+                                       uint64_t vfs_id);
 void vfs_lookup_table_add(struct vfs_mount *mnt, struct vfs_node *node);
 void vfs_lookup_table_remove(struct vfs_mount *mnt,
                              const struct vfs_node *node);

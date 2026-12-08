@@ -5,12 +5,12 @@
 
 #include <los/fs.h>
 
-static enum los_fs_rights sanitise_rights(enum los_fs_rights rights)
+inline static enum los_fs_rights sanitise_rights(enum los_fs_rights rights)
 {
         return rights & (LOS_FS_RIGHT_READ);
 }
 
-static enum los_fs_filetype convert_filetype(enum vfs_filetype type)
+inline static enum los_fs_filetype convert_filetype(enum vfs_filetype type)
 {
         switch (type) {
         case VFS_FT_FILE:

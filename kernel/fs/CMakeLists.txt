@@ -17,4 +17,5 @@ target_link_libraries(
   kernel_headers
   lib_headers
   libelfk
+  gcc
 )

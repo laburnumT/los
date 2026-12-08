@@ -8,9 +8,9 @@
 #include <kernel/fs/romfs.h>
 #include <kernel/fs/vfs.h>
 
-enum : size_t {
-        HASH_CALC = (size_t)(0.6180339887498948482 * ((double)SIZE_MAX + 1.0)),
-        HASH_BITS = sizeof(size_t) * 8,
+enum : uint64_t {
+        HASH_CALC = 0x9E3779B97F4A7C15ULL,
+        HASH_BITS = sizeof(HASH_CALC) * 8,
 };
 
 struct vfs_vnode_table {
@@ -18,11 +18,11 @@ struct vfs_vnode_table {
         struct vfs_node **nodes;
 };
 
-static size_t scramble(size_t vfs_id, size_t size)
+static size_t scramble(uint64_t vfs_id, size_t size)
 {
-        size_t hash  = vfs_id * HASH_CALC;
-        size_t shift = HASH_BITS - __builtin_ctzg(size);
-        return hash >> shift;
+        uint64_t hash = vfs_id * HASH_CALC;
+        size_t shift  = HASH_BITS - __builtin_ctzg(size);
+        return (size_t)(hash >> shift);
 }
 
 struct vfs_node *vfs_node_ref(struct vfs_node *node)
@@ -103,7 +103,7 @@ void vfs_dir_unref(struct vfs_dir *dir)
 }
 
 struct vfs_node *vfs_lookup_table_find(const struct vfs_mount *mnt,
-                                       size_t vfs_id)
+                                       uint64_t vfs_id)
 {
         auto table  = mnt->table;
         size_t hash = scramble(vfs_id, table->size);
@@ -184,14 +184,18 @@ void vfs_lookup_table_remove(struct vfs_mount *mnt, const struct vfs_node *node)
         } while (h != hash);
 }
 
-enum vfs_err vfs_iface_read_bytes(struct vfs_dev_iface *iface, size_t offset,
+enum vfs_err vfs_iface_read_bytes(struct vfs_dev_iface *iface, uint64_t offset,
                                   size_t size, void *buffer, size_t *bytes_read)
 {
-        size_t lba           = offset / iface->block_size;
+        uint64_t lba         = offset / iface->block_size;
         size_t offset_in_lba = offset % iface->block_size;
 
-        size_t block_cnt =
-            (offset_in_lba + size + iface->block_size - 1) / iface->block_size;
+        uint64_t block_cnt =
+            ((uint64_t)offset_in_lba + size + iface->block_size - 1) /
+            iface->block_size;
+
+        if (block_cnt > SIZE_MAX / iface->block_size)
+                return VFS_ERR_NO_MEMORY;
 
         unsigned char *tmp_blocks = malloc(block_cnt * iface->block_size);
         if (!tmp_blocks)

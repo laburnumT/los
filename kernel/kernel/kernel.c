@@ -17,13 +17,13 @@ struct ram_ctx {
         size_t len;
 };
 
-static enum vfs_err read(const struct vfs_dev_iface *iface, size_t lba,
+static enum vfs_err read(const struct vfs_dev_iface *iface, uint64_t lba,
                          size_t count, void *buffer, size_t *bytes_read)
 {
         auto ctx = (struct ram_ctx *)iface->private.ptr;
 
-        size_t offset = lba * iface->block_size;
-        size_t size   = count * iface->block_size;
+        uint64_t offset = lba * iface->block_size;
+        size_t size     = count * iface->block_size;
 
         if (offset + size > ctx->len)
                 return VFS_ERR_OUT_OF_RANGE;

@@ -20,7 +20,7 @@ enum romfs_filetype : uint8_t {
         ROMFS_FT_HARD_LINK,
         ROMFS_FT_DIR,
         ROMFS_FT_REGULAR_FILE,
-        ROMFS_FT_SYMLINK,
+        ROMFS_FT_SYM_LINK,
         ROMFS_FT_BLOCK_DEV,
         ROMFS_FT_CHAR_DEV,
         ROMFS_FT_SOCKET,
@@ -42,7 +42,7 @@ struct romfs_file_header {
         char file_name[]; // Null terminated and padded to 16 bytes
 } __attribute__((packed));
 
-static enum vfs_err romfs_file_read(struct vfs_node *node, size_t offset,
+static enum vfs_err romfs_file_read(struct vfs_node *node, uint64_t offset,
                                     size_t size, void *buffer,
                                     size_t *bytes_read);
 static enum vfs_err romfs_dir_lookup(struct vfs_node *node, const char *name,
@@ -81,7 +81,7 @@ static enum vfs_filetype convert_type(enum romfs_filetype type)
                 return VFS_FT_DIR;
         case ROMFS_FT_REGULAR_FILE:
                 return VFS_FT_FILE;
-        case ROMFS_FT_SYMLINK:
+        case ROMFS_FT_SYM_LINK:
                 return VFS_FT_SYM_LINK;
         case ROMFS_FT_BLOCK_DEV:
         case ROMFS_FT_CHAR_DEV:
@@ -130,7 +130,7 @@ static enum vfs_err romfs_read_name(struct vfs_dev_iface *iface, size_t offset,
         return VFS_ERR_OK;
 }
 
-static enum vfs_err romfs_file_read(struct vfs_node *node, size_t offset,
+static enum vfs_err romfs_file_read(struct vfs_node *node, uint64_t offset,
                                     size_t size, void *buffer,
                                     size_t *bytes_read)
 {
@@ -141,9 +141,9 @@ static enum vfs_err romfs_file_read(struct vfs_node *node, size_t offset,
 
         size = min(size, node->size - offset);
 
-        auto iface         = node->mnt->iface;
-        auto file_offset   = node->private.offset;
-        size_t true_offset = file_offset + offset;
+        auto iface       = node->mnt->iface;
+        auto file_offset = node->private.offset;
+        auto true_offset = file_offset + offset;
 
         auto err =
             vfs_iface_read_bytes(iface, true_offset, size, buffer, bytes_read);
@@ -299,7 +299,7 @@ static enum vfs_err romfs_dir_lookup(struct vfs_node *node, const char *name,
                         new_node->vfs_id         = offset;
                         break;
                 case ROMFS_FT_HARD_LINK:
-                case ROMFS_FT_SYMLINK:
+                case ROMFS_FT_SYM_LINK:
                 case ROMFS_FT_BLOCK_DEV:
                 case ROMFS_FT_CHAR_DEV:
                 case ROMFS_FT_SOCKET:
