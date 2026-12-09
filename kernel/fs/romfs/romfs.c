@@ -67,7 +67,7 @@ static uint32_t get_checksum(unsigned char *data, uint32_t size)
         for (size_t i = 0; i < size / sizeof(*words); ++i) {
                 if (i == 3)
                         continue;
-                checksum += read_big_endian_32(words[i]);
+                checksum += be_to_host_32(words[i]);
         }
         return -checksum;
 }
@@ -134,7 +134,7 @@ static enum vfs_err romfs_file_read(struct vfs_node *node, uint64_t offset,
                                     size_t size, void *buffer,
                                     size_t *bytes_read)
 {
-        if (!node || !buffer)
+        if (!node || !buffer || !bytes_read)
                 return VFS_ERR_INVALID_ARG;
         if (offset >= node->size)
                 return VFS_ERR_OUT_OF_RANGE;
@@ -145,12 +145,8 @@ static enum vfs_err romfs_file_read(struct vfs_node *node, uint64_t offset,
         auto file_offset = node->private.offset;
         auto true_offset = file_offset + offset;
 
-        auto err =
-            vfs_iface_read_bytes(iface, true_offset, size, buffer, bytes_read);
-        if (err)
-                return err;
-
-        return VFS_ERR_OK;
+        return vfs_iface_read_bytes(
+            iface, true_offset, size, buffer, bytes_read);
 }
 
 static enum vfs_err romfs_dir_read(struct vfs_node *node, size_t *idx,
@@ -174,8 +170,8 @@ static enum vfs_err romfs_dir_read(struct vfs_node *node, size_t *idx,
         size_t cur_idx = 0;
         struct romfs_file_header hdr;
 
-        for (size_t offset = read_big_endian_32(dir_hdr.info); offset;
-             offset = read_big_endian_32(hdr.next_offset) & ROMFS_OFFSET_MASK,
+        for (size_t offset = be_to_host_32(dir_hdr.info); offset;
+             offset        = be_to_host_32(hdr.next_offset) & ROMFS_OFFSET_MASK,
                     ++cur_idx) {
                 auto err = vfs_iface_read_bytes(
                     iface, offset, sizeof(hdr), &hdr, &(size_t){});
@@ -199,7 +195,7 @@ static enum vfs_err romfs_dir_read(struct vfs_node *node, size_t *idx,
                 entry->name = entry_name;
 
                 enum romfs_filetype type =
-                    read_big_endian_32(hdr.next_offset) & ROMFS_OFFSET_TYPE;
+                    be_to_host_32(hdr.next_offset) & ROMFS_OFFSET_TYPE;
                 entry->type = convert_type(type);
                 ++*idx;
 
@@ -228,8 +224,8 @@ static enum vfs_err romfs_dir_lookup(struct vfs_node *node, const char *name,
                 return err;
 
         struct romfs_file_header hdr;
-        for (size_t offset = read_big_endian_32(dir_hdr.info); offset;
-             offset = read_big_endian_32(hdr.next_offset) & ROMFS_OFFSET_MASK) {
+        for (size_t offset = be_to_host_32(dir_hdr.info); offset;
+             offset = be_to_host_32(hdr.next_offset) & ROMFS_OFFSET_MASK) {
                 auto err = vfs_iface_read_bytes(
                     iface, offset, sizeof(hdr), &hdr, &(size_t){});
                 if (err)
@@ -265,7 +261,7 @@ static enum vfs_err romfs_dir_lookup(struct vfs_node *node, const char *name,
                         if (err)
                                 return err;
                         if (get_checksum(data_checksum, data_offset - offset) !=
-                            read_big_endian_32(hdr.checksum))
+                            be_to_host_32(hdr.checksum))
                                 return VFS_ERR_CHECKSUM;
                 }
 
@@ -281,9 +277,9 @@ static enum vfs_err romfs_dir_lookup(struct vfs_node *node, const char *name,
                 atomic_init(&new_node->ref_cnt, 0);
 
                 enum romfs_filetype type =
-                    read_big_endian_32(hdr.next_offset) & ROMFS_OFFSET_TYPE;
+                    be_to_host_32(hdr.next_offset) & ROMFS_OFFSET_TYPE;
                 new_node->mnt  = node->mnt;
-                new_node->size = read_big_endian_32(hdr.size);
+                new_node->size = be_to_host_32(hdr.size);
 
                 switch (type) {
                 case ROMFS_FT_DIR:
@@ -325,7 +321,7 @@ uint8_t romfs_is_valid(struct vfs_dev_iface *iface)
         if (!is_romfs_magic(fs_header.magic))
                 return 0;
 
-        auto size = read_big_endian_32(fs_header.full_size);
+        auto size = be_to_host_32(fs_header.full_size);
         size      = min(size, 512);
 
         unsigned char data_checksum[512];
@@ -333,7 +329,7 @@ uint8_t romfs_is_valid(struct vfs_dev_iface *iface)
                 return 0;
 
         if (get_checksum(data_checksum, size) !=
-            read_big_endian_32(fs_header.checksum))
+            be_to_host_32(fs_header.checksum))
                 return 0;
 
         return 1;
