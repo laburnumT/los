@@ -11,7 +11,9 @@ struct vfs_node;
 enum los_fs_err file_open(const char *path, enum los_fs_rights rights,
                           los_handle_t *handle);
 enum los_fs_err file_close(los_handle_t handle);
-enum los_fs_err file_read(los_handle_t handle, char *buff, size_t count,
+enum los_fs_err file_read(los_handle_t handle, void *buff, size_t count,
                           size_t *bytes_read);
+enum los_fs_err file_write(los_handle_t handle, const void *buff, size_t count,
+                           size_t *bytes_written);
 
 #endif

@@ -1,6 +1,7 @@
 #ifndef LOS_LIB_FS_H
 #define LOS_LIB_FS_H
 
+#include <_helper.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <types/file.h>
@@ -24,8 +25,9 @@ enum los_fs_filetype : uint8_t {
         LOS_FS_FT_SYM_LINK,
 };
 
-enum los_fs_rights : uint32_t {
-        LOS_FS_RIGHT_READ = 0x1 << 0,
+enum FLAG_ENUM los_fs_rights : uint32_t {
+        LOS_FS_RIGHT_READ  = 0x1 << 0,
+        LOS_FS_RIGHT_WRITE = 0x1 << 1,
 };
 
 struct los_dir_entry {

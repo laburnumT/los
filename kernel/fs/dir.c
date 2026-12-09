@@ -72,8 +72,12 @@ enum los_fs_err dir_open(const char *path, enum los_fs_rights rights,
         case VFS_ERR_BUSY:
         case VFS_ERR_OUT_OF_RANGE:
         case VFS_ERR_FEAT_NOT_SUPPORTED:
+        case VFS_ERR_OUT_OF_SPACE:
                 return LOS_FS_ERR_GENERIC;
         }
+
+        if (!node_rights_match(dir->node->permissions, rights))
+                return LOS_FS_ERR_RIGHTS;
 
         los_handle_t h = handle_create(
             current->handle_table, LOS_HANDLE_TYPE_DIR, rights, dir);

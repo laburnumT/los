@@ -278,8 +278,9 @@ static enum vfs_err romfs_dir_lookup(struct vfs_node *node, const char *name,
 
                 enum romfs_filetype type =
                     be_to_host_32(hdr.next_offset) & ROMFS_OFFSET_TYPE;
-                new_node->mnt  = node->mnt;
-                new_node->size = be_to_host_32(hdr.size);
+                new_node->mnt         = node->mnt;
+                new_node->size        = be_to_host_32(hdr.size);
+                new_node->permissions = VFS_NODE_PERM_R;
 
                 switch (type) {
                 case ROMFS_FT_DIR:
@@ -380,6 +381,7 @@ enum vfs_err romfs_mount(struct vfs_dev_iface *iface, struct vfs_mount **ret)
 
         root->type           = VFS_FT_DIR;
         root->mnt            = mnt;
+        root->permissions    = VFS_NODE_PERM_R;
         root->ops            = &romfs_dir_ops;
         root->private.offset = root_offset;
         root->vfs_id         = root_offset;

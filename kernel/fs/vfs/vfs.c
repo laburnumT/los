@@ -48,6 +48,8 @@ void vfs_node_unref(struct vfs_node *node)
                 return;
         if (atomic_fetch_sub(&node->ref_cnt, 1) == 1) {
                 vfs_lookup_table_remove(node->mnt, node);
+                if (node->mnt->free_node)
+                        node->mnt->free_node(node);
                 free(node);
         }
 }
@@ -213,6 +215,23 @@ enum vfs_err vfs_iface_read_bytes(struct vfs_dev_iface *iface, uint64_t offset,
         return VFS_ERR_OK;
 }
 
+enum vfs_err vfs_iface_write_bytes(struct vfs_dev_iface *iface, uint64_t offset,
+                                   size_t size, const void *buffer,
+                                   size_t *bytes_written)
+{
+        uint64_t lba         = offset / iface->block_size;
+        size_t offset_in_lba = offset % iface->block_size;
+
+        uint64_t block_cnt =
+            ((uint64_t)offset_in_lba + size + iface->block_size - 1) /
+            iface->block_size;
+
+        if (block_cnt > SIZE_MAX / iface->block_size)
+                return VFS_ERR_NO_MEMORY;
+
+        return iface->write(iface, lba, block_cnt, buffer, bytes_written);
+}
+
 enum vfs_err vfs_lookup(struct vfs_node *root, const char *path,
                         struct vfs_node **ret)
 {
@@ -329,6 +348,9 @@ enum vfs_err vfs_unmount(struct vfs_mount *mnt)
         free(mnt->table->nodes);
         free(mnt->table);
 
+        if (mnt->unmount)
+                mnt->unmount(mnt);
+
         free(mnt);
 
         return VFS_ERR_OK;
@@ -337,10 +359,12 @@ enum vfs_err vfs_unmount(struct vfs_mount *mnt)
 enum vfs_err vfs_file_read(struct vfs_file *file, void *buffer, size_t count,
                            size_t *bytes_read)
 {
-        if (!file || !file->node)
+        if (!file || !file->node || !buffer || !bytes_read)
                 return VFS_ERR_INVALID_ARG;
-
-        if (!file->node->ops->read)
+        if (file->node->type != VFS_FT_FILE)
+                return VFS_ERR_INVALID_FILE_TYPE;
+        if (!(file->node->permissions & VFS_NODE_PERM_R) ||
+            !file->node->ops->read)
                 return VFS_ERR_OP_NOT_SUPPORTED;
 
         auto err = file->node->ops->read(
@@ -348,8 +372,28 @@ enum vfs_err vfs_file_read(struct vfs_file *file, void *buffer, size_t count,
         if (err)
                 return err;
 
-        if (*bytes_read > 0)
-                file->offset += *bytes_read;
+        file->offset += *bytes_read;
+
+        return VFS_ERR_OK;
+}
+
+enum vfs_err vfs_file_write(struct vfs_file *file, const void *buffer,
+                            size_t count, size_t *bytes_written)
+{
+        if (!file || !file->node || !buffer || !bytes_written)
+                return VFS_ERR_INVALID_ARG;
+        if (file->node->type != VFS_FT_FILE)
+                return VFS_ERR_INVALID_FILE_TYPE;
+        if (!(file->node->permissions & VFS_NODE_PERM_W) ||
+            !file->node->ops->write)
+                return VFS_ERR_OP_NOT_SUPPORTED;
+
+        auto err = file->node->ops->write(
+            file->node, file->offset, count, buffer, bytes_written);
+        if (err)
+                return err;
+
+        file->offset += *bytes_written;
 
         return VFS_ERR_OK;
 }
@@ -394,13 +438,14 @@ enum vfs_err vfs_file_close(struct vfs_file *file)
 
 enum vfs_err vfs_dir_read(struct vfs_dir *dir, struct vfs_dir_entry **ret)
 {
-        if (!dir || !ret)
+        if (!dir || !dir->node || !ret)
                 return VFS_ERR_INVALID_ARG;
 
         if (dir->node->type != VFS_FT_DIR)
                 return VFS_ERR_INVALID_FILE_TYPE;
 
-        if (!dir->node->ops || !dir->node->ops->dir_read)
+        if (!(dir->node->permissions & VFS_NODE_PERM_R) ||
+            !dir->node->ops->dir_read)
                 return VFS_ERR_OP_NOT_SUPPORTED;
 
         size_t next_idx = dir->idx;
