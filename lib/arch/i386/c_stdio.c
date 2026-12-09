@@ -48,6 +48,22 @@ __attribute__((weak)) enum los_fs_err c_fread(void *restrict ptr, size_t size,
         return err;
 }
 
+__attribute__((weak)) enum los_fs_err c_fwrite(const void *restrict ptr,
+                                               size_t size, los_handle_t handle,
+                                               size_t *bytes_written)
+{
+        enum los_fs_err err;
+        __asm__("int 0x80\n"
+                : "=a"(err)
+                : "a"(LOS_SYS_FILE_WRITE),
+                  "b"(handle),
+                  "c"(ptr),
+                  "d"(size),
+                  "S"(bytes_written)
+                : "memory");
+        return err;
+}
+
 __attribute__((weak)) enum los_fs_err c_dir_open(const char *restrict path,
                                                  enum los_fs_rights rights,
                                                  los_handle_t *out_handle)

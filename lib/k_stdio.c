@@ -18,6 +18,12 @@ enum los_fs_err k_fread(void *restrict ptr, size_t size, los_handle_t handle,
         return file_read(handle, ptr, size, bytes_read);
 }
 
+enum los_fs_err k_fwrite(const void *restrict ptr, size_t size,
+                         los_handle_t handle, size_t *bytes_read)
+{
+        return file_write(handle, ptr, size, bytes_read);
+}
+
 enum los_fs_err k_dir_open(const char *restrict path, enum los_fs_rights rights,
                            los_handle_t *out_handle)
 {

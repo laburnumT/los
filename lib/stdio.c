@@ -26,6 +26,8 @@ enum los_fs_err k_fopen(const char *restrict filename,
                         enum los_fs_rights rights, los_handle_t *out_handle);
 enum los_fs_err k_fread(void *restrict ptr, size_t size, los_handle_t handle,
                         size_t *bytes_read);
+enum los_fs_err k_fwrite(const void *restrict ptr, size_t size,
+                         los_handle_t handle, size_t *bytes_read);
 enum los_fs_err k_dir_open(const char *restrict path, enum los_fs_rights rights,
                            los_handle_t *out_handle);
 enum los_fs_err k_dir_read(los_handle_t handle, struct los_dir_entry *entry);
@@ -35,6 +37,8 @@ enum los_fs_err c_fopen(const char *restrict filename,
                         enum los_fs_rights rights, los_handle_t *out_handle);
 enum los_fs_err c_fread(void *restrict ptr, size_t size, los_handle_t handle,
                         size_t *bytes_read);
+enum los_fs_err c_fwrite(const void *restrict ptr, size_t size,
+                         los_handle_t handle, size_t *bytes_read);
 enum los_fs_err c_dir_open(const char *restrict path, enum los_fs_rights rights,
                            los_handle_t *out_handle);
 enum los_fs_err c_dir_read(los_handle_t handle, struct los_dir_entry *entry,
@@ -462,6 +466,18 @@ enum los_fs_err los_fread(void *restrict ptr, size_t size,
                 return k_fread(ptr, size, stream->handle, bytes_read);
         if (__is_defined(__is_libc))
                 return c_fread(ptr, size, stream->handle, bytes_read);
+}
+
+enum los_fs_err los_fwrite(const void *restrict ptr, size_t size,
+                           struct _FILE *restrict stream, size_t *bytes_read)
+{
+        if (!stream)
+                return LOS_FS_ERR_INVALID_ARG;
+
+        if (__is_defined(__is_libk))
+                return k_fwrite(ptr, size, stream->handle, bytes_read);
+        if (__is_defined(__is_libc))
+                return c_fwrite(ptr, size, stream->handle, bytes_read);
 }
 
 size_t fread(void *restrict ptr, size_t size, size_t nmemb,

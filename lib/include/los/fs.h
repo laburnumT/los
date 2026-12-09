@@ -40,6 +40,8 @@ enum los_fs_err los_fopen(const char *restrict filename,
 enum los_fs_err los_fclose(struct _FILE *stream);
 enum los_fs_err los_fread(void *restrict ptr, size_t size,
                           struct _FILE *restrict stream, size_t *bytes_read);
+enum los_fs_err los_fwrite(const void *restrict ptr, size_t size,
+                           struct _FILE *restrict stream, size_t *bytes_read);
 
 enum los_fs_err los_dir_open(const char *path, enum los_fs_rights rights,
                              struct los_dir **dir);
