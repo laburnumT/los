@@ -44,10 +44,9 @@ _read_char([[maybe_unused]] uint32_t arg1, [[maybe_unused]] uint32_t arg2,
         return getchar();
 }
 
-static uint32_t _read_from_file(uint32_t handle, uint32_t buff, uint32_t count,
-                                uint32_t bytes_read,
-                                [[maybe_unused]] uint32_t arg5,
-                                [[maybe_unused]] uint32_t arg6)
+static uint32_t _file_read(uint32_t handle, uint32_t buff, uint32_t count,
+                           uint32_t bytes_read, [[maybe_unused]] uint32_t arg5,
+                           [[maybe_unused]] uint32_t arg6)
 {
         if (!count || !(void *)bytes_read)
                 return LOS_FS_ERR_INVALID_ARG;
@@ -79,10 +78,10 @@ static uint32_t _read_from_file(uint32_t handle, uint32_t buff, uint32_t count,
         return err;
 }
 
-static uint32_t _write_to_file(uint32_t handle, uint32_t buff, uint32_t count,
-                               uint32_t bytes_written,
-                               [[maybe_unused]] uint32_t arg5,
-                               [[maybe_unused]] uint32_t arg6)
+static uint32_t _file_write(uint32_t handle, uint32_t buff, uint32_t count,
+                            uint32_t bytes_written,
+                            [[maybe_unused]] uint32_t arg5,
+                            [[maybe_unused]] uint32_t arg6)
 {
         if (!count || !(void *)bytes_written)
                 return LOS_FS_ERR_INVALID_ARG;
@@ -405,8 +404,8 @@ static uint32_t (*syscall_funcs[])(uint32_t arg1, uint32_t arg2, uint32_t arg3,
     [LOS_SYS_YIELD]        = _yield,
     [LOS_SYS_EXIT]         = _exit,
     [LOS_SYS_FILE_OPEN]    = _file_open,
-    [LOS_SYS_FILE_READ]    = _read_from_file,
-    [LOS_SYS_FILE_WRITE]   = _write_to_file,
+    [LOS_SYS_FILE_READ]    = _file_read,
+    [LOS_SYS_FILE_WRITE]   = _file_write,
     [LOS_SYS_SPAWN]        = _spawn,
     [LOS_SYS_HANDLE_QUERY] = _handle_query,
     [LOS_SYS_HANDLE_CLOSE] = _handle_close,
