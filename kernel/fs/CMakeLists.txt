@@ -1,5 +1,6 @@
 add_subdirectory(vfs)
 add_subdirectory(romfs)
+add_subdirectory(ext2)
 
 add_library(
   fs
@@ -13,6 +14,7 @@ target_link_libraries(
   PUBLIC
   vfs
   romfs
+  ext2
   PRIVATE
   kernel_headers
   lib_headers

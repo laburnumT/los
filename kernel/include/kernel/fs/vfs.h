@@ -15,6 +15,7 @@ enum vfs_filetype : uint8_t {
 
 enum vfs_filesystem : uint8_t {
         VFS_FS_ROMFS,
+        VFS_FS_EXT2,
 };
 
 enum vfs_err {

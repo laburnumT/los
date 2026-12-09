@@ -5,6 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include <kernel/fs/ext2.h>
 #include <kernel/fs/romfs.h>
 #include <kernel/fs/vfs.h>
 
@@ -313,6 +314,9 @@ enum vfs_err vfs_mount(enum vfs_filesystem fs_type, struct vfs_dev_iface *iface,
         switch (fs_type) {
         case VFS_FS_ROMFS:
                 err = romfs_mount(iface, ret);
+                break;
+        case VFS_FS_EXT2:
+                err = ext2_mount(iface, ret);
                 break;
         default:
                 return VFS_ERR_INVALID_ARG;
