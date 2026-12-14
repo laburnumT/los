@@ -15,6 +15,11 @@ enum {
         EXT2_MODE_TYPE_MASK     = 0xF000,
 };
 
+enum ext2_resource_type {
+        EXT2_RESOURCE_INODE,
+        EXT2_RESOURCE_BLOCK,
+};
+
 enum : uint16_t {
         EXT2_MAGIC = 0xEF53,
 };
@@ -213,9 +218,11 @@ struct ext2_mount_info {
         uint32_t blocks_per_group;
         uint32_t inodes_per_group;
         uint32_t first_data_block;
+        uint32_t first_inode;
         uint32_t inodes_cnt;
         uint32_t blocks_cnt;
         uint32_t free_blocks_cnt;
+        uint32_t free_inodes_cnt;
         uint32_t group_cnt;
         enum ext2_rev_lvl rev_lvl;
         struct ext2_bg_descriptor_table *bgdts;
@@ -231,10 +238,25 @@ struct ext2_vnode_info {
         uint32_t inode_nr;
 };
 
+struct ext2_resource_values {
+        uint16_t free_cnt;
+        uint32_t start;
+        uint32_t bitmap;
+        uint32_t group;
+        size_t free_offset_bgdt;
+        size_t free_offset_mnt;
+        size_t free_offset_sb;
+        uint8_t should_break;
+};
+
 static enum vfs_err ext2_dir_lookup(struct vfs_node *node, const char *name,
                                     struct vfs_node **ret);
 static enum vfs_err ext2_dir_read(struct vfs_node *node, size_t *idx,
                                   struct vfs_dir_entry **ret);
+static enum vfs_err ext2_create(struct vfs_node *parent, const char *name,
+                                enum vfs_filetype ft,
+                                enum vfs_node_permissions perm,
+                                struct vfs_node **ret);
 static enum vfs_err ext2_file_read(struct vfs_node *node, uint64_t offset,
                                    size_t size, void *buffer,
                                    size_t *bytes_read);

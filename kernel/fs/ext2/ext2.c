@@ -17,7 +17,8 @@ static const struct vfs_ops ext2_file_ops    = {.read  = ext2_file_read,
                                                 .write = ext2_file_write};
 static const struct vfs_ops ext2_file_ops_ro = {.read = ext2_file_read};
 static const struct vfs_ops ext2_dir_ops     = {.lookup   = ext2_dir_lookup,
-                                                .dir_read = ext2_dir_read};
+                                                .dir_read = ext2_dir_read,
+                                                .create   = ext2_create};
 static const struct vfs_ops ext2_dir_ops_ro  = {.lookup   = ext2_dir_lookup,
                                                 .dir_read = ext2_dir_read};
 
@@ -79,6 +80,12 @@ static void normalise_inode(struct ext2_inode *inode)
         inode->file_acl      = convert_if_not_le_32(inode->file_acl);
         inode->dir_acl       = convert_if_not_le_32(inode->dir_acl);
         inode->fragment_addr = convert_if_not_le_32(inode->fragment_addr);
+}
+
+static void normalise_dir_entry(struct ext2_dir_entry *de)
+{
+        de->ino_num = convert_if_not_le_32(de->ino_num);
+        de->len     = convert_if_not_le_16(de->len);
 }
 
 static enum ext2_filetype convert_mode_to_ft(enum ext2_inode_mode mode)
@@ -194,7 +201,8 @@ static enum vfs_err ext2_read_inode(const struct vfs_mount *mnt, uint32_t ino,
         return VFS_ERR_OK;
 }
 
-static enum vfs_err ext2_write_inode(const struct vfs_mount *mnt, uint32_t ino,
+static enum vfs_err ext2_write_inode(const struct vfs_mount *mnt,
+                                     uint32_t inode_nr,
                                      const struct ext2_inode *inode)
 {
         const struct ext2_mount_info *mnt_info = mnt->private.ptr;
@@ -202,7 +210,7 @@ static enum vfs_err ext2_write_inode(const struct vfs_mount *mnt, uint32_t ino,
                 return VFS_ERR_CORRUPT;
 
         uint64_t offset;
-        auto err = get_inode_offset(mnt_info, ino, &offset);
+        auto err = get_inode_offset(mnt_info, inode_nr, &offset);
         if (err)
                 return err;
 
@@ -302,8 +310,49 @@ static enum vfs_err ext2_write_ptr_block(const struct vfs_mount *mnt,
         return VFS_ERR_OK;
 }
 
-static enum vfs_err ext2_alloc_block(const struct vfs_mount *mnt,
-                                     uint32_t *out_block)
+static void get_resource_values(const struct ext2_mount_info *info, uint32_t g,
+                                enum ext2_resource_type type,
+                                struct ext2_resource_values *ret)
+{
+        auto bgdt = info->bgdts + g;
+        switch (type) {
+        case EXT2_RESOURCE_INODE:
+                ret->free_cnt     = bgdt->free_inodes_cnt;
+                ret->start        = g * info->inodes_per_group + 1;
+                ret->bitmap       = bgdt->inode_bitmap;
+                ret->should_break = ret->start > info->inodes_cnt;
+                ret->group        = ret->should_break
+                                        ? 0
+                                        : min(info->inodes_cnt - ret->start + 1,
+                                       info->inodes_per_group);
+                ret->free_offset_bgdt =
+                    offsetof(typeof(*bgdt), free_inodes_cnt);
+                ret->free_offset_mnt = offsetof(typeof(*info), free_inodes_cnt);
+                ret->free_offset_sb =
+                    offsetof(struct ext2_superblock, free_inodes_cnt);
+                break;
+        case EXT2_RESOURCE_BLOCK:
+                ret->free_cnt = bgdt->free_blocks_cnt;
+                ret->start =
+                    info->first_data_block + g * info->blocks_per_group;
+                ret->bitmap       = bgdt->block_bitmap;
+                ret->should_break = ret->start >= info->blocks_cnt;
+                ret->group        = ret->should_break
+                                        ? 0
+                                        : min(info->blocks_cnt - ret->start,
+                                       info->blocks_per_group);
+                ret->free_offset_bgdt =
+                    offsetof(typeof(*bgdt), free_blocks_cnt);
+                ret->free_offset_mnt = offsetof(typeof(*info), free_blocks_cnt);
+                ret->free_offset_sb =
+                    offsetof(struct ext2_superblock, free_blocks_cnt);
+                break;
+        }
+}
+
+static enum vfs_err ext2_alloc_resource(const struct vfs_mount *mnt,
+                                        enum ext2_resource_type type,
+                                        uint32_t *ret)
 {
         struct ext2_mount_info *mnt_info = mnt->private.ptr;
 
@@ -318,16 +367,16 @@ static enum vfs_err ext2_alloc_block(const struct vfs_mount *mnt,
 
         for (uint32_t g = 0; g < mnt_info->group_cnt; ++g) {
                 auto bgdt = mnt_info->bgdts + g;
-                if (!bgdt->free_blocks_cnt)
-                        continue;
+                struct ext2_resource_values vals;
+                get_resource_values(mnt_info, g, type, &vals);
 
-                uint32_t group_start =
-                    mnt_info->first_data_block + g * mnt_info->blocks_per_group;
-                if (group_start >= mnt_info->blocks_cnt)
+                if (!vals.free_cnt)
+                        continue;
+                if (vals.should_break)
                         break;
 
                 uint64_t bitmap_off =
-                    (uint64_t)bgdt->block_bitmap * mnt_info->block_size;
+                    (uint64_t)vals.bitmap * mnt_info->block_size;
                 size_t n_read = 0;
                 auto err      = vfs_iface_read_bytes(mnt->iface,
                                                 bitmap_off,
@@ -339,13 +388,9 @@ static enum vfs_err ext2_alloc_block(const struct vfs_mount *mnt,
                 if (n_read != mnt_info->block_size)
                         return VFS_ERR_GENERIC;
 
-                uint32_t left_in_img = mnt_info->blocks_cnt - group_start;
-                uint32_t group_blocks =
-                    min(left_in_img, mnt_info->blocks_per_group);
-
-                for (uint32_t bit = 0; bit < group_blocks; ++bit) {
+                for (uint32_t bit = 0; bit < vals.group; ++bit) {
                         size_t byte  = bit / 8;
-                        uint8_t mask = 1 << (bit % 8);
+                        uint8_t mask = 1U << (bit % 8);
                         if (bitmap[byte] & mask)
                                 continue;
 
@@ -360,57 +405,78 @@ static enum vfs_err ext2_alloc_block(const struct vfs_mount *mnt,
                                 return err;
                         if (n_written != mnt_info->block_size)
                                 return VFS_ERR_GENERIC;
-                        --bgdt->free_blocks_cnt;
-                        --mnt_info->free_blocks_cnt;
 
-                        uint64_t bgdt_offset =
+                        uint16_t *free_cnt_bgdt =
+                            (uint16_t *)((unsigned char *)bgdt +
+                                         vals.free_offset_bgdt);
+                        --*free_cnt_bgdt;
+                        uint32_t *free_cnt_mnt_info =
+                            (uint32_t *)((unsigned char *)mnt_info +
+                                         vals.free_offset_mnt);
+                        --*free_cnt_mnt_info;
+
+                        uint64_t bgdt_start =
                             (uint64_t)(mnt_info->first_data_block + 1) *
-                                mnt_info->block_size +
-                            ((uint64_t)g * sizeof(*bgdt));
-                        err = vfs_iface_write_bytes(
+                            mnt_info->block_size;
+                        uint64_t bgdt_offset =
+                            bgdt_start + ((uint64_t)g * sizeof(*bgdt));
+                        n_written = 0;
+                        err       = vfs_iface_write_bytes(
                             mnt->iface,
-                            bgdt_offset +
-                                offsetof(typeof(*bgdt), free_blocks_cnt),
-                            sizeof(bgdt->free_blocks_cnt),
-                            &(uint16_t){host_to_le_16(bgdt->free_blocks_cnt)},
+                            bgdt_offset + vals.free_offset_bgdt,
+                            sizeof(uint16_t),
+                            &(uint16_t){host_to_le_16(*free_cnt_bgdt)},
                             &n_written);
                         if (err)
                                 return err;
-                        if (n_written != sizeof(bgdt->free_blocks_cnt))
+                        if (n_written != sizeof(uint16_t))
                                 return VFS_ERR_GENERIC;
 
-                        err = vfs_iface_write_bytes(
+                        n_written = 0;
+                        err       = vfs_iface_write_bytes(
                             mnt->iface,
-                            EXT2_SUPERBLOCK_OFFSET +
-                                offsetof(struct ext2_superblock,
-                                         free_blocks_cnt),
-                            sizeof(mnt_info->free_blocks_cnt),
-                            &(uint32_t){
-                                host_to_le_32(mnt_info->free_blocks_cnt)},
+                            EXT2_SUPERBLOCK_OFFSET + vals.free_offset_sb,
+                            sizeof(uint32_t),
+                            &(uint32_t){host_to_le_32(*free_cnt_mnt_info)},
                             &n_written);
                         if (err)
                                 return err;
-                        if (n_written != sizeof(mnt_info->free_blocks_cnt))
+                        if (n_written != sizeof(uint32_t))
                                 return VFS_ERR_GENERIC;
 
-                        *out_block = group_start + bit;
+                        *ret = vals.start + bit;
                         return VFS_ERR_OK;
                 }
         }
-
         return VFS_ERR_OUT_OF_SPACE;
 }
 
-static enum vfs_err ext2_alloc_zero_block(const struct vfs_mount *mnt,
-                                          uint32_t *out_block)
+static enum vfs_err ext2_alloc_zero_resource(const struct vfs_mount *mnt,
+                                             enum ext2_resource_type type,
+                                             uint32_t *ret)
 {
         const struct ext2_mount_info *mnt_info = mnt->private.ptr;
-        uint32_t block                         = 0;
-        auto err                               = ext2_alloc_block(mnt, &block);
+        uint32_t resource                      = 0;
+        auto err = ext2_alloc_resource(mnt, type, &resource);
         if (err)
                 return err;
 
-        unsigned char *zeros = calloc(1, mnt_info->block_size);
+        size_t size;
+        uint64_t offset;
+        switch (type) {
+        case EXT2_RESOURCE_INODE:
+                size     = mnt_info->inode_size;
+                auto err = get_inode_offset(mnt_info, resource, &offset);
+                if (err)
+                        return err;
+                break;
+        case EXT2_RESOURCE_BLOCK:
+                size   = mnt_info->block_size;
+                offset = (uint64_t)resource * mnt_info->block_size;
+                break;
+        }
+
+        unsigned char *zeros = calloc(1, size);
         if (!zeros)
                 return VFS_ERR_NO_MEMORY;
 
@@ -420,19 +486,17 @@ static enum vfs_err ext2_alloc_zero_block(const struct vfs_mount *mnt,
         };
 
         size_t n_written = 0;
-        err              = vfs_iface_write_bytes(mnt->iface,
-                                    (uint64_t)block * mnt_info->block_size,
-                                    mnt_info->block_size,
-                                    zeros,
-                                    &n_written);
+        err =
+            vfs_iface_write_bytes(mnt->iface, offset, size, zeros, &n_written);
         if (err)
                 return err;
-        if (n_written != mnt_info->block_size)
+        if (n_written != size)
                 return VFS_ERR_GENERIC;
 
-        *out_block = block;
+        *ret = resource;
         return VFS_ERR_OK;
 }
+
 
 static enum vfs_err ext2_get_block(const struct vfs_mount *mnt,
                                    struct ext2_inode *inode, uint64_t lb,
@@ -444,7 +508,8 @@ static enum vfs_err ext2_get_block(const struct vfs_mount *mnt,
         if (lb < 12) {
                 if (!inode->direct_blk_ptr[(size_t)lb] && alloc) {
                         uint32_t new_block = 0;
-                        auto err = ext2_alloc_zero_block(mnt, &new_block);
+                        auto err           = ext2_alloc_zero_resource(
+                            mnt, EXT2_RESOURCE_BLOCK, &new_block);
                         if (err)
                                 return err;
                         inode->direct_blk_ptr[(size_t)lb] = new_block;
@@ -465,7 +530,8 @@ static enum vfs_err ext2_get_block(const struct vfs_mount *mnt,
                                 return VFS_ERR_OK;
                         }
                         uint32_t s_ind = 0;
-                        auto err       = ext2_alloc_zero_block(mnt, &s_ind);
+                        auto err       = ext2_alloc_zero_resource(
+                            mnt, EXT2_RESOURCE_BLOCK, &s_ind);
                         if (err)
                                 return err;
                         inode->single_indirect_blk_ptr = s_ind;
@@ -478,7 +544,8 @@ static enum vfs_err ext2_get_block(const struct vfs_mount *mnt,
                         return err;
 
                 if (!block && alloc) {
-                        auto err = ext2_alloc_zero_block(mnt, &block);
+                        auto err = ext2_alloc_zero_resource(
+                            mnt, EXT2_RESOURCE_BLOCK, &block);
                         if (err)
                                 return err;
                         err =
@@ -504,7 +571,8 @@ static enum vfs_err ext2_get_block(const struct vfs_mount *mnt,
                                 return VFS_ERR_OK;
                         }
                         uint32_t d_ind = 0;
-                        auto err       = ext2_alloc_zero_block(mnt, &d_ind);
+                        auto err       = ext2_alloc_zero_resource(
+                            mnt, EXT2_RESOURCE_BLOCK, &d_ind);
                         if (err)
                                 return err;
                         inode->double_indirect_blk_ptr = d_ind;
@@ -522,7 +590,8 @@ static enum vfs_err ext2_get_block(const struct vfs_mount *mnt,
                                 *ret = 0;
                                 return VFS_ERR_OK;
                         }
-                        auto err = ext2_alloc_zero_block(mnt, &l1_block);
+                        auto err = ext2_alloc_zero_resource(
+                            mnt, EXT2_RESOURCE_BLOCK, &l1_block);
                         if (err)
                                 return err;
                         err =
@@ -541,7 +610,8 @@ static enum vfs_err ext2_get_block(const struct vfs_mount *mnt,
                         return err;
 
                 if (!block && alloc) {
-                        auto err = ext2_alloc_zero_block(mnt, &block);
+                        auto err = ext2_alloc_zero_resource(
+                            mnt, EXT2_RESOURCE_BLOCK, &block);
                         if (err)
                                 return err;
                         err =
@@ -564,7 +634,8 @@ static enum vfs_err ext2_get_block(const struct vfs_mount *mnt,
                                 return VFS_ERR_OK;
                         }
                         uint32_t t_ind = 0;
-                        auto err       = ext2_alloc_zero_block(mnt, &t_ind);
+                        auto err       = ext2_alloc_zero_resource(
+                            mnt, EXT2_RESOURCE_BLOCK, &t_ind);
                         if (err)
                                 return err;
                         inode->triple_indirect_blk_ptr = t_ind;
@@ -584,7 +655,8 @@ static enum vfs_err ext2_get_block(const struct vfs_mount *mnt,
                                 *ret = 0;
                                 return VFS_ERR_OK;
                         }
-                        auto err = ext2_alloc_zero_block(mnt, &l2_block);
+                        auto err = ext2_alloc_zero_resource(
+                            mnt, EXT2_RESOURCE_BLOCK, &l2_block);
                         if (err)
                                 return err;
                         err =
@@ -608,7 +680,8 @@ static enum vfs_err ext2_get_block(const struct vfs_mount *mnt,
                                 *ret = 0;
                                 return VFS_ERR_OK;
                         }
-                        auto err = ext2_alloc_zero_block(mnt, &l1_block);
+                        auto err = ext2_alloc_zero_resource(
+                            mnt, EXT2_RESOURCE_BLOCK, &l1_block);
                         if (err)
                                 return err;
                         err = ext2_write_ptr_block(
@@ -624,7 +697,8 @@ static enum vfs_err ext2_get_block(const struct vfs_mount *mnt,
                         return err;
 
                 if (!block && alloc) {
-                        auto err = ext2_alloc_zero_block(mnt, &block);
+                        auto err = ext2_alloc_zero_resource(
+                            mnt, EXT2_RESOURCE_BLOCK, &block);
                         if (err)
                                 return err;
                         err =
@@ -639,6 +713,303 @@ static enum vfs_err ext2_get_block(const struct vfs_mount *mnt,
         }
 
         return VFS_ERR_OUT_OF_RANGE;
+}
+
+static uint16_t get_dir_entry_len(uint8_t name_len)
+{
+        return (sizeof(struct ext2_dir_entry) + name_len + 3) & ~3;
+}
+
+static enum vfs_err ext2_dir_add_entry(struct vfs_node *dir, const char *name,
+                                       uint32_t inode_nr, enum ext2_filetype ft)
+{
+        struct ext2_mount_info *mnt_info = dir->mnt->private.ptr;
+
+        size_t len = strlen(name);
+        if (!len || len > UINT8_MAX)
+                return VFS_ERR_INVALID_ARG;
+
+        uint8_t name_len    = len;
+        uint16_t needed_len = get_dir_entry_len(name_len);
+
+        unsigned char *block_buf = malloc(mnt_info->block_size);
+        if (!block_buf)
+                return VFS_ERR_NO_MEMORY;
+
+        defer
+        {
+                free(block_buf);
+        };
+
+        uint64_t total_blocks =
+            (dir->size + mnt_info->block_size - 1) / mnt_info->block_size;
+
+        struct ext2_vnode_info *dir_info = dir->private.ptr;
+        for (uint64_t i = 0; i < total_blocks; ++i) {
+                uint32_t block;
+                auto err =
+                    ext2_get_block(dir->mnt, &dir_info->inode, i, &block, 0);
+                if (err)
+                        return err;
+                if (!block)
+                        continue;
+
+                size_t n_read = 0;
+                err =
+                    vfs_iface_read_bytes(dir->mnt->iface,
+                                         (uint64_t)block * mnt_info->block_size,
+                                         mnt_info->block_size,
+                                         block_buf,
+                                         &n_read);
+                if (err)
+                        return err;
+                if (n_read != mnt_info->block_size)
+                        return VFS_ERR_GENERIC;
+
+                uint16_t de_len;
+                for (size_t offset = 0;
+                     offset + sizeof(struct ext2_dir_entry) <=
+                     mnt_info->block_size;
+                     offset += de_len) {
+                        struct ext2_dir_entry de;
+                        memcpy(&de, block_buf + offset, sizeof(de));
+
+                        de_len = le_to_host_16(de.len);
+                        if (de_len < sizeof(de) ||
+                            offset + de_len > mnt_info->block_size)
+                                return VFS_ERR_CORRUPT;
+
+                        uint32_t de_ino_num = le_to_host_32(de.ino_num);
+
+                        if (de_len < needed_len)
+                                continue;
+
+                        if (!de_ino_num) {
+                                de.ino_num  = inode_nr;
+                                de.len      = de_len;
+                                de.name_len = name_len;
+                                if (mnt_info->features &
+                                    EXT2_MNT_FEAT_DIR_ENTRY)
+                                        de.type = ft;
+                                memcpy(block_buf + offset + sizeof(de),
+                                       name,
+                                       name_len);
+                                normalise_dir_entry(&de);
+                                memcpy(block_buf + offset, &de, sizeof(de));
+                                size_t n_written = 0;
+                                auto err         = vfs_iface_write_bytes(
+                                    dir->mnt->iface,
+                                    (uint64_t)block * mnt_info->block_size,
+                                    mnt_info->block_size,
+                                    block_buf,
+                                    &n_written);
+                                if (err)
+                                        return err;
+                                if (n_written != mnt_info->block_size)
+                                        return VFS_ERR_GENERIC;
+                                return VFS_ERR_OK;
+                        }
+
+                        uint16_t cur_needed_len =
+                            get_dir_entry_len(de.name_len);
+                        if (de_ino_num &&
+                            needed_len + cur_needed_len <= de.len) {
+                                struct ext2_dir_entry de_new;
+                                de_new.ino_num  = inode_nr;
+                                de_new.len      = de.len - cur_needed_len;
+                                de_new.name_len = name_len;
+                                if (mnt_info->features &
+                                    EXT2_MNT_FEAT_DIR_ENTRY)
+                                        de_new.type = ft;
+
+                                de.len = host_to_le_16(cur_needed_len);
+                                memcpy(block_buf + offset, &de, sizeof(de));
+
+                                normalise_dir_entry(&de_new);
+                                memcpy(block_buf + offset + cur_needed_len,
+                                       &de_new,
+                                       sizeof(de_new));
+                                memcpy(block_buf + offset + cur_needed_len +
+                                           sizeof(de_new),
+                                       name,
+                                       name_len);
+
+                                size_t n_written = 0;
+                                auto err         = vfs_iface_write_bytes(
+                                    dir->mnt->iface,
+                                    (uint64_t)block * mnt_info->block_size,
+                                    mnt_info->block_size,
+                                    block_buf,
+                                    &n_written);
+                                if (err)
+                                        return err;
+                                if (n_written != mnt_info->block_size)
+                                        return VFS_ERR_GENERIC;
+                                return VFS_ERR_OK;
+                        }
+                }
+        }
+
+        uint32_t new_block;
+        auto err = ext2_get_block(
+            dir->mnt, &dir_info->inode, total_blocks, &new_block, 1);
+        if (err)
+                return err;
+        memset(block_buf, 0, mnt_info->block_size);
+        struct ext2_dir_entry new_entry = {
+            .ino_num  = inode_nr,
+            .len      = mnt_info->block_size,
+            .name_len = name_len,
+            .type     = mnt_info->features & EXT2_MNT_FEAT_DIR_ENTRY ? ft : 0,
+        };
+        normalise_dir_entry(&new_entry);
+        memcpy(block_buf, &new_entry, sizeof(new_entry));
+        memcpy(block_buf + sizeof(new_entry), name, name_len);
+
+        size_t n_written = 0;
+        err              = vfs_iface_write_bytes(dir->mnt->iface,
+                                    (uint64_t)new_block * mnt_info->block_size,
+                                    mnt_info->block_size,
+                                    block_buf,
+                                    &n_written);
+        if (err)
+                return err;
+        if (n_written != mnt_info->block_size)
+                return VFS_ERR_GENERIC;
+
+        dir->size += mnt_info->block_size;
+        dir_info->inode.size = (uint32_t)dir->size;
+        return ext2_write_inode(dir->mnt, dir_info->inode_nr, &dir_info->inode);
+}
+
+static enum vfs_err ext2_create(struct vfs_node *parent, const char *name,
+                                enum vfs_filetype ft,
+                                enum vfs_node_permissions perm,
+                                struct vfs_node **ret)
+{
+        if (!parent || !name || !ret)
+                return VFS_ERR_INVALID_ARG;
+        if (parent->type != VFS_FT_DIR)
+                return VFS_ERR_INVALID_FILE_TYPE;
+
+        struct ext2_mount_info *mnt_info = parent->mnt->private.ptr;
+        struct ext2_vnode_info *p_info   = parent->private.ptr;
+        if (!(mnt_info->features & EXT2_MNT_FEAT_RW) ||
+            !has_write_perm(&p_info->inode))
+                return VFS_ERR_OP_NOT_SUPPORTED;
+
+        enum ext2_inode_mode mode = 0;
+        switch (ft) {
+        case VFS_FT_FILE:
+                mode |= EXT2_IMODE_FILE;
+                break;
+        case VFS_FT_DIR:
+                mode |= EXT2_IMODE_DIR;
+                break;
+        case VFS_FT_HARD_LINK:
+        case VFS_FT_SYM_LINK:
+                return VFS_ERR_INVALID_FILE_TYPE;
+        }
+
+        if (perm & VFS_NODE_PERM_R)
+                mode |= EXT2_IMODE_USR_R | EXT2_IMODE_GRP_R | EXT2_IMODE_OTH_R;
+        if (perm & VFS_NODE_PERM_W)
+                mode |= EXT2_IMODE_USR_W | EXT2_IMODE_GRP_W | EXT2_IMODE_OTH_W;
+
+        uint32_t inode_nr;
+        auto err = ext2_alloc_zero_resource(
+            parent->mnt, EXT2_RESOURCE_INODE, &inode_nr);
+        if (err)
+                return err;
+
+        struct ext2_inode inode = {
+            .links_cnt = 1,
+            .mode      = mode,
+        };
+
+        struct vfs_node *new_node = malloc(sizeof(*new_node));
+        if (!new_node)
+                return VFS_ERR_NO_MEMORY;
+        struct ext2_vnode_info *info = malloc(sizeof(*info));
+        if (!info) {
+                free(new_node);
+                return VFS_ERR_NO_MEMORY;
+        }
+
+        info->inode_nr = inode_nr;
+        info->inode    = inode;
+
+        *new_node = (struct vfs_node){};
+        atomic_init(&new_node->ref_cnt, 0);
+        new_node->mnt         = parent->mnt;
+        new_node->private.ptr = info;
+        new_node->vfs_id      = inode_nr;
+        new_node->permissions = perm;
+        new_node->type        = ft;
+        new_node->size        = 0;
+
+        switch (ft) {
+        case VFS_FT_FILE:
+                new_node->ops = (mnt_info->features & EXT2_MNT_FEAT_RW)
+                                    ? &ext2_file_ops
+                                    : &ext2_file_ops_ro;
+                break;
+        case VFS_FT_DIR:
+                new_node->ops = (mnt_info->features & EXT2_MNT_FEAT_RW)
+                                    ? &ext2_dir_ops
+                                    : &ext2_dir_ops_ro;
+                break;
+        case VFS_FT_HARD_LINK:
+        case VFS_FT_SYM_LINK:
+                ext2_node_free(new_node);
+                return VFS_ERR_INVALID_FILE_TYPE;
+        }
+
+        err = ext2_write_inode(parent->mnt, inode_nr, &info->inode);
+        if (err) {
+                ext2_node_free(new_node);
+                return err;
+        }
+
+        err = ext2_dir_add_entry(
+            parent, name, inode_nr, convert_mode_to_ft(info->inode.mode));
+        if (err) {
+                ext2_node_free(new_node);
+                return err;
+        }
+
+        if (ft == VFS_FT_DIR) {
+                info->inode.links_cnt = 2;
+                auto err =
+                    ext2_dir_add_entry(new_node, ".", inode_nr, EXT2_FT_DIR);
+                if (err) {
+                        ext2_node_free(new_node);
+                        return err;
+                }
+                err = ext2_dir_add_entry(
+                    new_node, "..", p_info->inode_nr, EXT2_FT_DIR);
+                if (err) {
+                        ext2_node_free(new_node);
+                        return err;
+                }
+                err = ext2_write_inode(parent->mnt, inode_nr, &info->inode);
+                if (err) {
+                        ext2_node_free(new_node);
+                        return err;
+                }
+                ++p_info->inode.links_cnt;
+        }
+
+        err = ext2_write_inode(parent->mnt, p_info->inode_nr, &p_info->inode);
+        if (err) {
+                ext2_node_free(new_node);
+                return err;
+        }
+
+        new_node->size = info->inode.size;
+
+        *ret = new_node;
+        return VFS_ERR_OK;
 }
 
 static enum vfs_err ext2_file_read(struct vfs_node *node, uint64_t offset,
@@ -962,14 +1333,14 @@ static enum vfs_err ext2_dir_lookup(struct vfs_node *node, const char *name,
                 if (!block)
                         continue;
 
-                size_t bytes_read = 0;
+                size_t n_read = 0;
                 err =
                     vfs_iface_read_bytes(node->mnt->iface,
                                          (uint64_t)block * mnt_info->block_size,
                                          mnt_info->block_size,
                                          block_buf,
-                                         &bytes_read);
-                if (err || bytes_read != mnt_info->block_size)
+                                         &n_read);
+                if (err || n_read != mnt_info->block_size)
                         return err ? err : VFS_ERR_GENERIC;
 
                 uint64_t pos_in_file = i * mnt_info->block_size;
@@ -995,7 +1366,7 @@ static enum vfs_err ext2_dir_lookup(struct vfs_node *node, const char *name,
                             offset + de_len > max_in_block)
                                 break;
 
-                        if (de_ino_num == 0)
+                        if (!de_ino_num)
                                 continue;
 
                         if (de_name_len != name_len ||
@@ -1141,9 +1512,11 @@ enum vfs_err ext2_mount(struct vfs_dev_iface *iface, struct vfs_mount **ret)
             .inodes_per_group = le_to_host_32(sb.inodes_per_group),
             .blocks_per_group = le_to_host_32(sb.blocks_per_group),
             .first_data_block = le_to_host_32(sb.first_data_block),
+            .first_inode      = le_to_host_32(sb.first_inode),
             .inodes_cnt       = le_to_host_32(sb.inodes_cnt),
             .blocks_cnt       = le_to_host_32(sb.blocks_cnt),
             .free_blocks_cnt  = le_to_host_32(sb.free_blocks_cnt),
+            .free_inodes_cnt  = le_to_host_32(sb.free_inodes_cnt),
             .group_cnt        = (le_to_host_32(sb.blocks_cnt) +
                           le_to_host_32(sb.blocks_per_group) - 1) /
                          le_to_host_32(sb.blocks_per_group),
