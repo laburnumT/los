@@ -14,7 +14,7 @@
 
 struct ram_ctx {
         unsigned char *start;
-        size_t len;
+        uint64_t len;
 };
 
 static enum vfs_err read(const struct vfs_dev_iface *iface, uint64_t lba,
@@ -33,10 +33,27 @@ static enum vfs_err read(const struct vfs_dev_iface *iface, uint64_t lba,
         return VFS_ERR_OK;
 }
 
+static enum vfs_err write(const struct vfs_dev_iface *iface, uint64_t lba,
+                          size_t count, const void *buffer,
+                          size_t *bytes_written)
+{
+        auto ctx = (struct ram_ctx *)iface->private.ptr;
+
+        uint64_t offset = lba * iface->block_size;
+        size_t size     = count * iface->block_size;
+
+        if (offset + size > ctx->len)
+                return VFS_ERR_OUT_OF_RANGE;
+
+        memcpy(ctx->start + offset, buffer, size);
+        *bytes_written = size;
+        return VFS_ERR_OK;
+}
+
 static unsigned char *read_file(struct vfs_mount *mnt, const char *path)
 {
         struct vfs_file *fp = nullptr;
-        if (vfs_file_open(mnt->root, path, &fp)) {
+        if (vfs_file_open(mnt->root, path, VFS_NODE_PERM_R, 0, &fp)) {
                 printf("Failed to open %s\n", path);
                 panic();
         }
@@ -77,6 +94,7 @@ void kernel_main(void *boot_info, unsigned int magic)
                     .block_size  = 1,
                     .private.ptr = &ctx,
                     .read        = read,
+                    .write       = write,
                 };
                 struct vfs_mount *mnt = nullptr;
                 if (vfs_mount(VFS_FS_ROMFS, &iface, &mnt)) {

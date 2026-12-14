@@ -9,19 +9,19 @@
 
 inline static enum los_fs_rights sanitise_rights(enum los_fs_rights rights)
 {
-        return rights & (LOS_FS_RIGHT_READ | LOS_FS_RIGHT_WRITE);
+        return rights &
+               (LOS_FS_RIGHT_READ | LOS_FS_RIGHT_WRITE | LOS_FS_RIGHT_CREATE);
 }
 
-inline static uint8_t node_rights_match(enum vfs_node_permissions perms,
-                                        enum los_fs_rights rights)
+inline static enum vfs_node_permissions
+rights_to_perms(enum los_fs_rights rights)
 {
-        enum los_fs_rights possible_rights = 0;
-        if (perms & VFS_NODE_PERM_R)
-                possible_rights |= LOS_FS_RIGHT_READ;
-        if (perms & VFS_NODE_PERM_W)
-                possible_rights |= LOS_FS_RIGHT_WRITE;
-
-        return (possible_rights & rights) == rights;
+        enum vfs_node_permissions perms = 0;
+        if (rights & LOS_FS_RIGHT_READ)
+                perms |= VFS_NODE_PERM_R;
+        if (rights & LOS_FS_RIGHT_WRITE)
+                perms |= VFS_NODE_PERM_W;
+        return perms;
 }
 
 inline static enum los_fs_filetype convert_filetype(enum vfs_filetype type)

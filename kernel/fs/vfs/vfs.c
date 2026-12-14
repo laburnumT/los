@@ -402,16 +402,83 @@ enum vfs_err vfs_file_write(struct vfs_file *file, const void *buffer,
         return VFS_ERR_OK;
 }
 
+static void split_path(const char *path, char **parent, char **child)
+{
+        char *p = strdup(path);
+        if (!p)
+                return;
+        char *c         = nullptr;
+        size_t name_len = strlen(path);
+        for (size_t i = 0; i <= name_len; ++i) {
+                if (p[name_len - i] == '/') {
+                        p[name_len - i] = '\0';
+                        // TODO(laburnumT): Check if just "/"
+                        c = strdup(path + name_len - i + 1);
+                        break;
+                }
+                if (i == name_len) {
+                        p[0] = '\0';
+                        c    = strdup(path);
+                }
+        }
+        *parent = p;
+        *child  = c;
+}
+
+static enum vfs_err vfs_create(struct vfs_node *root, const char *path,
+                               enum vfs_filetype ft,
+                               enum vfs_node_permissions perm,
+                               struct vfs_node **ret)
+{
+        struct vfs_node *parent = nullptr;
+        char *p_path            = nullptr;
+        char *c_path            = nullptr;
+        split_path(path, &p_path, &c_path);
+        defer
+        {
+                free(p_path);
+                free(c_path);
+        };
+        auto err = vfs_lookup(root, p_path, &parent);
+        if (err)
+                return err;
+        defer
+        {
+                vfs_node_unref(parent);
+        };
+
+        if (parent->type != VFS_FT_DIR)
+                return VFS_ERR_INVALID_FILE_TYPE;
+        if (!(parent->permissions & VFS_NODE_PERM_W) || !parent->ops->create)
+                return VFS_ERR_OP_NOT_SUPPORTED;
+
+        struct vfs_node *child = nullptr;
+        err = parent->ops->create(parent, c_path, ft, perm, &child);
+        if (err)
+                return err;
+
+        *ret = child;
+        return VFS_ERR_OK;
+}
+
 enum vfs_err vfs_file_open(struct vfs_node *root, const char *path,
+                           enum vfs_node_permissions perms, uint8_t can_create,
                            struct vfs_file **ret)
 {
         if (!root || !path || !ret)
                 return VFS_ERR_INVALID_ARG;
 
         struct vfs_node *node = nullptr;
-        enum vfs_err err      = vfs_lookup(root, path, &node);
-        if (err)
-                return err;
+        auto err              = vfs_lookup(root, path, &node);
+        if (err) {
+                if (err != VFS_ERR_NOT_FOUND)
+                        return err;
+                if (can_create)
+                        err = vfs_create(root, path, VFS_FT_FILE, perms, &node);
+                if (err)
+                        return err;
+        }
+
         if (node->type != VFS_FT_FILE) {
                 vfs_node_unref(node);
                 return VFS_ERR_INVALID_FILE_TYPE;
@@ -463,6 +530,7 @@ enum vfs_err vfs_dir_read(struct vfs_dir *dir, struct vfs_dir_entry **ret)
 }
 
 enum vfs_err vfs_dir_open(struct vfs_node *root, const char *path,
+                          enum vfs_node_permissions perms, uint8_t can_create,
                           struct vfs_dir **ret)
 {
         if (!root || !path || !ret)
@@ -470,8 +538,15 @@ enum vfs_err vfs_dir_open(struct vfs_node *root, const char *path,
 
         struct vfs_node *node = nullptr;
         auto err              = vfs_lookup(root, path, &node);
-        if (err)
-                return err;
+        if (err) {
+                if (err != VFS_ERR_NOT_FOUND)
+                        return err;
+                if (can_create)
+                        err = vfs_create(root, path, VFS_FT_DIR, perms, &node);
+                if (err)
+                        return err;
+        }
+
         if (node->type != VFS_FT_DIR) {
                 vfs_node_unref(node);
                 return VFS_ERR_INVALID_FILE_TYPE;

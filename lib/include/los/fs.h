@@ -16,6 +16,7 @@ enum los_fs_err {
         LOS_FS_ERR_RIGHTS,
         LOS_FS_ERR_TYPE,
         LOS_FS_ERR_NOT_FOUND,
+        LOS_FS_ERR_ALREADY_EXISTS,
 };
 
 enum los_fs_filetype : uint8_t {
@@ -26,8 +27,9 @@ enum los_fs_filetype : uint8_t {
 };
 
 enum FLAG_ENUM los_fs_rights : uint32_t {
-        LOS_FS_RIGHT_READ  = 0x1 << 0,
-        LOS_FS_RIGHT_WRITE = 0x1 << 1,
+        LOS_FS_RIGHT_READ   = 0x1 << 0,
+        LOS_FS_RIGHT_WRITE  = 0x1 << 1,
+        LOS_FS_RIGHT_CREATE = 0x1 << 2,
 };
 
 struct los_dir_entry {

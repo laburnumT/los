@@ -17,9 +17,11 @@ enum los_spawn_err spawn_process(const char *path, size_t argc,
         auto current = sched_get_current();
 
         struct vfs_file *fp;
-        switch (vfs_file_open(current->cwd, path, &fp)) {
+        switch (vfs_file_open(current->cwd, path, VFS_NODE_PERM_R, 0, &fp)) {
         case VFS_ERR_OK:
                 break;
+        case VFS_ERR_NOT_FOUND:
+                return LOS_SPAWN_ERR_NOT_FOUND;
         case VFS_ERR_GENERIC:
         case VFS_ERR_INVALID_ARG:
         case VFS_ERR_INVALID_FILE_TYPE:
@@ -30,9 +32,9 @@ enum los_spawn_err spawn_process(const char *path, size_t argc,
         case VFS_ERR_BUSY:
         case VFS_ERR_OUT_OF_RANGE:
         case VFS_ERR_FEAT_NOT_SUPPORTED:
+        case VFS_ERR_OUT_OF_SPACE:
+        case VFS_ERR_ALREADY_EXISTS:
                 return LOS_SPAWN_ERR_EXEC_FILE;
-        case VFS_ERR_NOT_FOUND:
-                return LOS_SPAWN_ERR_NOT_FOUND;
         }
 
         unsigned char *file = malloc(fp->node->size);

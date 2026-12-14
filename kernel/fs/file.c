@@ -75,19 +75,26 @@ enum los_fs_err file_open(const char *path, enum los_fs_rights rights,
 
         if (rights != sanitise_rights(rights))
                 return LOS_FS_ERR_RIGHTS;
+        auto perms = rights_to_perms(rights);
 
         auto current = sched_get_current();
         if (!current || !current->handle_table)
                 return LOS_FS_ERR_GENERIC;
 
         struct vfs_file *file = nullptr;
-        switch (vfs_file_open(current->cwd, path, &file)) {
+        switch (vfs_file_open(current->cwd,
+                              path,
+                              perms,
+                              !!(rights & LOS_FS_RIGHT_CREATE),
+                              &file)) {
         case VFS_ERR_OK:
                 break;
         case VFS_ERR_INVALID_FILE_TYPE:
                 return LOS_FS_ERR_TYPE;
         case VFS_ERR_NOT_FOUND:
                 return LOS_FS_ERR_NOT_FOUND;
+        case VFS_ERR_ALREADY_EXISTS:
+                return LOS_FS_ERR_ALREADY_EXISTS;
         case VFS_ERR_GENERIC:
         case VFS_ERR_INVALID_ARG:
         case VFS_ERR_NO_MEMORY:
@@ -101,8 +108,10 @@ enum los_fs_err file_open(const char *path, enum los_fs_rights rights,
                 return LOS_FS_ERR_GENERIC;
         }
 
-        if (!node_rights_match(file->node->permissions, rights))
+        if ((file->node->permissions & perms) != perms) {
+                vfs_file_close(file);
                 return LOS_FS_ERR_RIGHTS;
+        }
 
         los_handle_t h = handle_create(
             current->handle_table, LOS_HANDLE_TYPE_FILE, rights, file);

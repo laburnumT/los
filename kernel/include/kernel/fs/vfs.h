@@ -32,6 +32,7 @@ enum vfs_err {
         VFS_ERR_OUT_OF_RANGE,
         VFS_ERR_FEAT_NOT_SUPPORTED,
         VFS_ERR_OUT_OF_SPACE,
+        VFS_ERR_ALREADY_EXISTS,
 };
 
 struct vfs_dev_iface {
@@ -91,6 +92,10 @@ struct vfs_ops {
                                struct vfs_node **ret);
         enum vfs_err (*dir_read)(struct vfs_node *node, size_t *idx,
                                  struct vfs_dir_entry **ret);
+        enum vfs_err (*create)(struct vfs_node *parent, const char *name,
+                               enum vfs_filetype ft,
+                               enum vfs_node_permissions perm,
+                               struct vfs_node **ret);
 };
 
 struct vfs_file {
@@ -109,6 +114,7 @@ enum vfs_err vfs_mount(enum vfs_filesystem fs_type, struct vfs_dev_iface *iface,
                        struct vfs_mount **ret);
 enum vfs_err vfs_unmount(struct vfs_mount *mnt);
 enum vfs_err vfs_file_open(struct vfs_node *root, const char *path,
+                           enum vfs_node_permissions perms, uint8_t can_create,
                            struct vfs_file **ret);
 enum vfs_err vfs_file_close(struct vfs_file *file);
 
@@ -119,6 +125,7 @@ enum vfs_err vfs_file_write(struct vfs_file *file, const void *buffer,
 enum vfs_err vfs_lookup(struct vfs_node *root, const char *path,
                         struct vfs_node **ret);
 enum vfs_err vfs_dir_open(struct vfs_node *root, const char *path,
+                          enum vfs_node_permissions perms, uint8_t can_create,
                           struct vfs_dir **ret);
 enum vfs_err vfs_dir_close(struct vfs_dir *dir);
 enum vfs_err vfs_dir_read(struct vfs_dir *dir, struct vfs_dir_entry **ret);
