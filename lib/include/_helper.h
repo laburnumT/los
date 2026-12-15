@@ -47,8 +47,8 @@
         #error "The _Defer feature seems not available"
 #endif
 
-#define max(x, y) (x) > (y) ? (x) : (y)
-#define min(x, y) (x) < (y) ? (x) : (y)
+#define max(x, y) ((x) > (y) ? (x) : (y))
+#define min(x, y) ((x) < (y) ? (x) : (y))
 
 inline static uint8_t is_between_cyclic(size_t start, size_t end, size_t val)
 {
