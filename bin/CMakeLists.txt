@@ -1,1 +1,7 @@
+add_subdirectory(cat)
+add_subdirectory(dog)
+add_subdirectory(ls)
 add_subdirectory(lsh)
+add_subdirectory(mkdir)
+add_subdirectory(rm)
+add_subdirectory(rmdir)
