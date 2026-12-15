@@ -174,20 +174,15 @@ static struct module *parse_modules(struct boot_info *bi)
                                 }
                         }
                         char *str_new = strdup(str);
-                        defer
-                        {
-                                free(str_new);
-                        };
                         if (dot_pos) {
-                                str_new[dot_pos] = '\0';
-                                char *type       = str_new + dot_pos + 1;
+                                char *type = str_new + dot_pos + 1;
                                 if (!strcmp(type, "romfs")) {
                                         mod_info.type = MOD_ROMFS;
                                 } else if (!strcmp(type, "ext2")) {
                                         mod_info.type = MOD_EXT2;
                                 }
                         }
-                        mod_info.name = strdup(str_new);
+                        mod_info.name = str_new;
                         mod_info.addr = malloc((mod.mod_end - mod.mod_start) *
                                                sizeof(*mod_info.addr));
                         mod_info.len  = mod.mod_end - mod.mod_start;
@@ -220,7 +215,17 @@ static struct startup_info *create_startup_info(struct boot_info *bi)
         if (!ret)
                 return nullptr;
 
-        ret->cmdline = bi->cmdline;
+        size_t space_pos = 0;
+        for (size_t i = 0; bi->cmdline[i]; ++i) {
+                if (bi->cmdline[i] == ' ') {
+                        space_pos      = i;
+                        bi->cmdline[i] = '\0';
+                        break;
+                }
+        }
+
+        ret->disk    = bi->cmdline;
+        ret->cmdline = bi->cmdline + space_pos + 1;
         ret->mods    = parse_modules(bi);
 
         return ret;

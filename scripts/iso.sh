@@ -12,7 +12,7 @@ cat > isodir/boot/grub/grub.cfg << EOF
 set timeout=1
 
 menuentry "los" {
-	multiboot /boot/los.kernel /bin/lsh
+	multiboot /boot/los.kernel root.ext2 /bin/lsh
         module /boot/root.romfs root.romfs
         module /boot/root.ext2 root.ext2
 }

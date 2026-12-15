@@ -17,6 +17,7 @@ struct module {
 
 struct startup_info {
         struct module *mods;
+        char *disk;
         char *cmdline;
 };
 

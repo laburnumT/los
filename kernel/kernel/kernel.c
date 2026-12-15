@@ -84,6 +84,9 @@ void kernel_main(void *boot_info, unsigned int magic)
         struct ram_ctx ctx;
 
         for (size_t i = 0; i < los_arr_len(su_info->mods); ++i) {
+                if (!!strcmp(su_info->mods[i].name, su_info->disk))
+                        continue;
+
                 enum vfs_filesystem fs;
                 switch (su_info->mods[i].type) {
                 case MOD_ROMFS:
@@ -91,7 +94,7 @@ void kernel_main(void *boot_info, unsigned int magic)
                         break;
                 case MOD_EXT2:
                         fs = VFS_FS_EXT2;
-                        continue;
+                        break;
                 case MOD_BYTES:
                 default:
                         continue;
