@@ -39,4 +39,36 @@ inline static enum los_fs_filetype convert_filetype(enum vfs_filetype type)
         unreachable();
 }
 
+inline static enum los_fs_err convert_error(enum vfs_err err)
+{
+        switch (err) {
+        case VFS_ERR_OK:
+                return LOS_FS_ERR_OK;
+        case VFS_ERR_INVALID_ARG:
+                return LOS_FS_ERR_INVALID_ARG;
+        case VFS_ERR_NO_MEMORY:
+                return LOS_FS_ERR_NO_MEMORY;
+        case VFS_ERR_INVALID_FILE_TYPE:
+                return LOS_FS_ERR_TYPE;
+        case VFS_ERR_NOT_FOUND:
+                return LOS_FS_ERR_NOT_FOUND;
+        case VFS_ERR_FEAT_NOT_SUPPORTED:
+        case VFS_ERR_OP_NOT_SUPPORTED:
+                return LOS_FS_ERR_NOT_SUPPORTED;
+        case VFS_ERR_PERM:
+                return LOS_FS_ERR_RIGHTS;
+        case VFS_ERR_NOT_EMPTY:
+                return LOS_FS_ERR_NOT_EMPTY;
+        case VFS_ERR_CORRUPT:
+        case VFS_ERR_CHECKSUM:
+        case VFS_ERR_BUSY:
+        case VFS_ERR_OUT_OF_RANGE:
+        case VFS_ERR_OUT_OF_SPACE:
+        case VFS_ERR_ALREADY_EXISTS:
+        case VFS_ERR_GENERIC:
+                break;
+        }
+        return LOS_FS_ERR_GENERIC;
+}
+
 #endif

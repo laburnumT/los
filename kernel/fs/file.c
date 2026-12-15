@@ -82,33 +82,10 @@ enum los_fs_err file_open(const char *path, enum los_fs_rights rights,
                 return LOS_FS_ERR_GENERIC;
 
         struct vfs_file *file = nullptr;
-        switch (vfs_file_open(current->cwd,
-                              path,
-                              perms,
-                              !!(rights & LOS_FS_RIGHT_CREATE),
-                              &file)) {
-        case VFS_ERR_OK:
-                break;
-        case VFS_ERR_INVALID_FILE_TYPE:
-                return LOS_FS_ERR_TYPE;
-        case VFS_ERR_NOT_FOUND:
-                return LOS_FS_ERR_NOT_FOUND;
-        case VFS_ERR_ALREADY_EXISTS:
-                return LOS_FS_ERR_ALREADY_EXISTS;
-        case VFS_ERR_GENERIC:
-        case VFS_ERR_INVALID_ARG:
-        case VFS_ERR_NO_MEMORY:
-        case VFS_ERR_OP_NOT_SUPPORTED:
-        case VFS_ERR_CORRUPT:
-        case VFS_ERR_CHECKSUM:
-        case VFS_ERR_BUSY:
-        case VFS_ERR_OUT_OF_RANGE:
-        case VFS_ERR_FEAT_NOT_SUPPORTED:
-        case VFS_ERR_OUT_OF_SPACE:
-        case VFS_ERR_NOT_EMPTY:
-        case VFS_ERR_PERM:
-                return LOS_FS_ERR_GENERIC;
-        }
+        auto err              = vfs_file_open(
+            current->cwd, path, perms, !!(rights & LOS_FS_RIGHT_CREATE), &file);
+        if (err)
+                return convert_error(err);
 
         if ((file->node->permissions & perms) != perms) {
                 vfs_file_close(file);
@@ -136,29 +113,5 @@ enum los_fs_err file_remove(const char *path)
         if (!current || !current->handle_table)
                 return LOS_FS_ERR_GENERIC;
 
-        switch (vfs_remove(current->cwd, path, 0)) {
-        case VFS_ERR_OK:
-                return LOS_FS_ERR_OK;
-        case VFS_ERR_INVALID_ARG:
-                return LOS_FS_ERR_INVALID_ARG;
-        case VFS_ERR_NO_MEMORY:
-                return LOS_FS_ERR_NO_MEMORY;
-        case VFS_ERR_INVALID_FILE_TYPE:
-                return LOS_FS_ERR_TYPE;
-        case VFS_ERR_NOT_FOUND:
-                return LOS_FS_ERR_NOT_FOUND;
-        case VFS_ERR_GENERIC:
-        case VFS_ERR_OP_NOT_SUPPORTED:
-        case VFS_ERR_CORRUPT:
-        case VFS_ERR_CHECKSUM:
-        case VFS_ERR_BUSY:
-        case VFS_ERR_OUT_OF_RANGE:
-        case VFS_ERR_FEAT_NOT_SUPPORTED:
-        case VFS_ERR_OUT_OF_SPACE:
-        case VFS_ERR_ALREADY_EXISTS:
-        case VFS_ERR_NOT_EMPTY:
-        case VFS_ERR_PERM:
-                return LOS_FS_ERR_GENERIC;
-        }
-        return LOS_FS_ERR_GENERIC;
+        return convert_error(vfs_remove(current->cwd, path, 0));
 }
