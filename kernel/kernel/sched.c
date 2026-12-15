@@ -105,6 +105,13 @@ sched_create_process(const char *name, size_t argc, const char **argv,
                 for (size_t i = 0; i < handle_cnt; ++i) {
                         auto err = handle_inherit(
                             ht, parent->handle_table, parent_handles[i], 0);
+                        if (err) {
+                                free(ht);
+                                free(new_process->name);
+                                free(new_process);
+                                vfs_node_unref(cwd);
+                                return nullptr;
+                        }
                 }
         }
         new_process->handle_table = ht;
