@@ -3,6 +3,7 @@ add_los_user_program(
 
   SOURCES
   main.c
+  lex.c
 
   INCLUDES
   include
