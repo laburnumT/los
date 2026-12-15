@@ -257,11 +257,17 @@ static enum vfs_err ext2_create(struct vfs_node *parent, const char *name,
                                 enum vfs_filetype ft,
                                 enum vfs_node_permissions perm,
                                 struct vfs_node **ret);
+static enum vfs_err ext2_remove(struct vfs_node *parent, const char *name,
+                                struct vfs_node *child);
 static enum vfs_err ext2_file_read(struct vfs_node *node, uint64_t offset,
                                    size_t size, void *buffer,
                                    size_t *bytes_read);
 static enum vfs_err ext2_file_write(struct vfs_node *node, uint64_t offset,
                                     size_t size, const void *buffer,
                                     size_t *bytes_written);
+
+static enum vfs_err ext2_free_resource(const struct vfs_mount *mnt,
+                                       uint32_t res_id,
+                                       enum ext2_resource_type type);
 
 #endif
