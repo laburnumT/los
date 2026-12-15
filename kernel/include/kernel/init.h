@@ -15,7 +15,12 @@ struct module {
         size_t len;
 };
 
-struct module *init_arch(void *boot_info, uint32_t magic);
+struct startup_info {
+        struct module *mods;
+        char *cmdline;
+};
+
+struct startup_info *init_arch(void *mb_info_loc, uint32_t magic);
 
 void jump_to_userspace(unsigned char *exec, size_t stack_size);
 

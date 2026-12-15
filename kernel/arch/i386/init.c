@@ -23,6 +23,7 @@
 #include "mm.h"
 
 struct boot_info {
+        char *cmdline;
         size_t mod_cnt;
         uintptr_t mod_addr;
         struct reserved {
@@ -98,8 +99,10 @@ static void get_boot_info_1(uintptr_t mb_info_loc, struct boot_info *bi)
         }
         if (mb_info->flags & INIT_MB_CMDLINE) {
                 char *tmp = mm_alloc_addr(mb_info->cmdline, MM_GP_READ);
-                if (*tmp > ' ')
+                if (*tmp > ' ') {
+                        bi->cmdline = strdup(tmp);
                         printf("Cmdline: %s\n", tmp);
+                }
                 mm_free_page_active(tmp, 1);
         }
         if (mb_info->flags & INIT_MB_MODS) {
@@ -211,7 +214,19 @@ static struct module *parse_modules(struct boot_info *bi)
         return ret;
 }
 
-struct module *init_arch(void *mb_info_loc, uint32_t magic)
+static struct startup_info *create_startup_info(struct boot_info *bi)
+{
+        struct startup_info *ret = malloc(sizeof(*ret));
+        if (!ret)
+                return nullptr;
+
+        ret->cmdline = bi->cmdline;
+        ret->mods    = parse_modules(bi);
+
+        return ret;
+}
+
+struct startup_info *init_arch(void *mb_info_loc, uint32_t magic)
 {
         puts("Setting up i386 arch");
 
@@ -235,9 +250,9 @@ struct module *init_arch(void *mb_info_loc, uint32_t magic)
         timer_init(LOS_TIMER_FREQUENCY);
         puts("Set up timer");
 
-        auto mods = parse_modules(&bi);
+        auto su_info = create_startup_info(&bi);
 
         puts("Finished setting up arch");
 
-        return mods;
+        return su_info;
 }

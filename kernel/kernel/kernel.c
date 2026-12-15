@@ -77,16 +77,15 @@ static unsigned char *read_file(struct vfs_mount *mnt, const char *path)
 void kernel_main(void *boot_info, unsigned int magic)
 {
         tty_initialise();
-        auto mods = init_arch(boot_info, magic);
+        auto su_info = init_arch(boot_info, magic);
         sched_init();
-        char *lsh_exec_name     = "/bin/lsh";
-        unsigned char *lsh_exec = nullptr;
+        unsigned char *init_proc = nullptr;
 
         struct ram_ctx ctx;
 
-        for (size_t i = 0; i < los_arr_len(mods); ++i) {
+        for (size_t i = 0; i < los_arr_len(su_info->mods); ++i) {
                 enum vfs_filesystem fs;
-                switch (mods[i].type) {
+                switch (su_info->mods[i].type) {
                 case MOD_ROMFS:
                         fs = VFS_FS_ROMFS;
                         break;
@@ -98,8 +97,8 @@ void kernel_main(void *boot_info, unsigned int magic)
                         continue;
                 }
 
-                ctx.start                  = mods[i].addr;
-                ctx.len                    = mods[i].len;
+                ctx.start                  = su_info->mods[i].addr;
+                ctx.len                    = su_info->mods[i].len;
                 struct vfs_dev_iface iface = {
                     .block_size  = 1,
                     .private.ptr = &ctx,
@@ -112,9 +111,9 @@ void kernel_main(void *boot_info, unsigned int magic)
                         panic();
                 }
 
-                lsh_exec = read_file(mnt, lsh_exec_name);
+                init_proc = read_file(mnt, su_info->cmdline);
                 struct libelf_state state1;
-                if (libelf_load_elf(lsh_exec, &state1) != LIBELF_OK) {
+                if (libelf_load_elf(init_proc, &state1) != LIBELF_OK) {
                         puts(
                             "Failed to make the jump to userspace. Error loading elf");
                         panic();
