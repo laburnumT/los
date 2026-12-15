@@ -180,6 +180,8 @@ static struct module *parse_modules(struct boot_info *bi)
                                 char *type       = str_new + dot_pos + 1;
                                 if (!strcmp(type, "romfs")) {
                                         mod_info.type = MOD_ROMFS;
+                                } else if (!strcmp(type, "ext2")) {
+                                        mod_info.type = MOD_EXT2;
                                 }
                         }
                         mod_info.name = strdup(str_new);

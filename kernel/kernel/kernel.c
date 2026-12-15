@@ -85,8 +85,18 @@ void kernel_main(void *boot_info, unsigned int magic)
         struct ram_ctx ctx;
 
         for (size_t i = 0; i < los_arr_len(mods); ++i) {
-                if (mods[i].type != MOD_ROMFS)
+                enum vfs_filesystem fs;
+                switch (mods[i].type) {
+                case MOD_ROMFS:
+                        fs = VFS_FS_ROMFS;
+                        break;
+                case MOD_EXT2:
+                        fs = VFS_FS_EXT2;
                         continue;
+                case MOD_BYTES:
+                default:
+                        continue;
+                }
 
                 ctx.start                  = mods[i].addr;
                 ctx.len                    = mods[i].len;
@@ -97,7 +107,7 @@ void kernel_main(void *boot_info, unsigned int magic)
                     .write       = write,
                 };
                 struct vfs_mount *mnt = nullptr;
-                if (vfs_mount(VFS_FS_ROMFS, &iface, &mnt)) {
+                if (vfs_mount(fs, &iface, &mnt)) {
                         puts("Failed to mount romfs filesystem");
                         panic();
                 }
@@ -119,11 +129,10 @@ void kernel_main(void *boot_info, unsigned int magic)
                                          mnt->root,
                                          0,
                                          nullptr);
+
                 sched_add_process(lsh);
-                if (vfs_unmount(mnt)) {
-                        printf("Failed to unmount romfs filesystem\n");
-                }
-                break;
+                if (vfs_unmount(mnt))
+                        printf("Failed to unmount filesystem\n");
         }
 
         schedule();

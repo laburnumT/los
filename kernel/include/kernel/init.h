@@ -8,6 +8,7 @@ struct module {
         enum : uint8_t {
                 MOD_BYTES,
                 MOD_ROMFS,
+                MOD_EXT2,
         } type;
         char *name;
         unsigned char *addr;
