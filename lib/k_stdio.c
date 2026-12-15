@@ -12,6 +12,11 @@ enum los_fs_err k_fopen(const char *restrict filename,
         return file_open(filename, rights, out_handle);
 }
 
+enum los_fs_err k_file_remove(const char *restrict path)
+{
+        return file_remove(path);
+}
+
 enum los_fs_err k_fread(void *restrict ptr, size_t size, los_handle_t handle,
                         size_t *bytes_read)
 {
@@ -28,6 +33,11 @@ enum los_fs_err k_dir_open(const char *restrict path, enum los_fs_rights rights,
                            los_handle_t *out_handle)
 {
         return dir_open(path, rights, out_handle);
+}
+
+enum los_fs_err k_dir_remove(const char *restrict path)
+{
+        return dir_remove(path);
 }
 
 enum los_fs_err k_dir_read(los_handle_t handle, struct los_dir_entry *entry)

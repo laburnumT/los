@@ -32,6 +32,16 @@ __attribute__((weak)) enum los_fs_err c_fopen(const char *restrict filename,
         return err;
 }
 
+__attribute__((weak)) enum los_fs_err c_file_remove(const char *restrict path)
+{
+        enum los_fs_err err;
+        __asm__("int 0x80\n"
+                : "=a"(err)
+                : "a"(LOS_SYS_FILE_REMOVE), "b"(path)
+                : "memory");
+        return err;
+}
+
 __attribute__((weak)) enum los_fs_err c_fread(void *restrict ptr, size_t size,
                                               los_handle_t handle,
                                               size_t *bytes_read)
@@ -72,6 +82,16 @@ __attribute__((weak)) enum los_fs_err c_dir_open(const char *restrict path,
         __asm__("int 0x80\n"
                 : "=a"(err)
                 : "a"(LOS_SYS_DIR_OPEN), "b"(path), "c"(rights), "d"(out_handle)
+                : "memory");
+        return err;
+}
+
+__attribute__((weak)) enum los_fs_err c_dir_remove(const char *restrict path)
+{
+        enum los_fs_err err;
+        __asm__("int 0x80\n"
+                : "=a"(err)
+                : "a"(LOS_SYS_DIR_REMOVE), "b"(path)
                 : "memory");
         return err;
 }

@@ -24,23 +24,27 @@ int k_putchar(int c);
 int k_getchar(void);
 enum los_fs_err k_fopen(const char *restrict filename,
                         enum los_fs_rights rights, los_handle_t *out_handle);
+enum los_fs_err k_file_remove(const char *restrict path);
 enum los_fs_err k_fread(void *restrict ptr, size_t size, los_handle_t handle,
                         size_t *bytes_read);
 enum los_fs_err k_fwrite(const void *restrict ptr, size_t size,
                          los_handle_t handle, size_t *bytes_read);
 enum los_fs_err k_dir_open(const char *restrict path, enum los_fs_rights rights,
                            los_handle_t *out_handle);
+enum los_fs_err k_dir_remove(const char *restrict path);
 enum los_fs_err k_dir_read(los_handle_t handle, struct los_dir_entry *entry);
 int c_putchar(int c);
 int c_getchar(void);
 enum los_fs_err c_fopen(const char *restrict filename,
                         enum los_fs_rights rights, los_handle_t *out_handle);
+enum los_fs_err c_file_remove(const char *restrict path);
 enum los_fs_err c_fread(void *restrict ptr, size_t size, los_handle_t handle,
                         size_t *bytes_read);
 enum los_fs_err c_fwrite(const void *restrict ptr, size_t size,
                          los_handle_t handle, size_t *bytes_read);
 enum los_fs_err c_dir_open(const char *restrict path, enum los_fs_rights rights,
                            los_handle_t *out_handle);
+enum los_fs_err c_dir_remove(const char *restrict path);
 enum los_fs_err c_dir_read(los_handle_t handle, struct los_dir_entry *entry,
                            size_t n);
 
@@ -590,6 +594,8 @@ FILE *fopen(const char *restrict filename, const char *restrict mode)
         for (size_t i = 0; mode[i]; ++i) {
                 if (mode[i] == 'r')
                         rights |= LOS_FS_RIGHT_READ;
+                if (mode[i] == 'w')
+                        rights |= LOS_FS_RIGHT_WRITE | LOS_FS_RIGHT_CREATE;
         }
 
         FILE *fp;
@@ -626,6 +632,26 @@ int fclose(struct _FILE *stream)
                 return EOF;
 
         return 0;
+}
+
+enum los_fs_err los_file_remove(const char *restrict path)
+{
+        if (!path)
+                return LOS_FS_ERR_INVALID_ARG;
+        if (__is_defined(__is_libc))
+                return c_file_remove(path);
+        if (__is_defined(__is_libk))
+                return k_file_remove(path);
+}
+
+enum los_fs_err los_dir_remove(const char *restrict path)
+{
+        if (!path)
+                return LOS_FS_ERR_INVALID_ARG;
+        if (__is_defined(__is_libc))
+                return c_dir_remove(path);
+        if (__is_defined(__is_libk))
+                return k_dir_remove(path);
 }
 
 enum los_fs_err los_dir_open(const char *restrict path,

@@ -180,6 +180,27 @@ static uint32_t _file_open(uint32_t path, uint32_t flags, uint32_t out_handle,
         return err;
 }
 
+static uint32_t _file_remove(uint32_t path, [[maybe_unused]] uint32_t arg2,
+                             [[maybe_unused]] uint32_t arg3,
+                             [[maybe_unused]] uint32_t arg4,
+                             [[maybe_unused]] uint32_t arg5,
+                             [[maybe_unused]] uint32_t arg6)
+{
+        if (!(void *)path)
+                return LOS_FS_ERR_INVALID_ARG;
+
+        char *k_path = mm_strdup_from_user(path, 0);
+        if (!k_path)
+                return LOS_FS_ERR_GENERIC;
+
+        defer
+        {
+                free(k_path);
+        };
+
+        return file_remove(k_path);
+}
+
 static uint32_t _dir_open(uint32_t path, uint32_t flags, uint32_t out_handle,
                           [[maybe_unused]] uint32_t arg4,
                           [[maybe_unused]] uint32_t arg5,
@@ -207,6 +228,27 @@ static uint32_t _dir_open(uint32_t path, uint32_t flags, uint32_t out_handle,
                 return LOS_FS_ERR_GENERIC;
 
         return err;
+}
+
+static uint32_t _dir_remove(uint32_t path, [[maybe_unused]] uint32_t arg2,
+                            [[maybe_unused]] uint32_t arg3,
+                            [[maybe_unused]] uint32_t arg4,
+                            [[maybe_unused]] uint32_t arg5,
+                            [[maybe_unused]] uint32_t arg6)
+{
+        if (!(void *)path)
+                return LOS_FS_ERR_INVALID_ARG;
+
+        char *k_path = mm_strdup_from_user(path, 0);
+        if (!k_path)
+                return LOS_FS_ERR_GENERIC;
+
+        defer
+        {
+                free(k_path);
+        };
+
+        return dir_remove(k_path);
 }
 
 static enum los_fs_err _dir_read_helper(los_handle_t handle,
@@ -404,6 +446,7 @@ static uint32_t (*syscall_funcs[])(uint32_t arg1, uint32_t arg2, uint32_t arg3,
     [LOS_SYS_YIELD]        = _yield,
     [LOS_SYS_EXIT]         = _exit,
     [LOS_SYS_FILE_OPEN]    = _file_open,
+    [LOS_SYS_FILE_REMOVE]  = _file_remove,
     [LOS_SYS_FILE_READ]    = _file_read,
     [LOS_SYS_FILE_WRITE]   = _file_write,
     [LOS_SYS_SPAWN]        = _spawn,
@@ -411,6 +454,7 @@ static uint32_t (*syscall_funcs[])(uint32_t arg1, uint32_t arg2, uint32_t arg3,
     [LOS_SYS_HANDLE_CLOSE] = _handle_close,
     [LOS_SYS_DIR_OPEN]     = _dir_open,
     [LOS_SYS_DIR_READ]     = _dir_read,
+    [LOS_SYS_DIR_REMOVE]   = _dir_remove,
 };
 
 static void interrupt_irq_128(struct interrupt_stack_frame *frame)
