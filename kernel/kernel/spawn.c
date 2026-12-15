@@ -22,6 +22,8 @@ enum los_spawn_err spawn_process(const char *path, size_t argc,
                 break;
         case VFS_ERR_NOT_FOUND:
                 return LOS_SPAWN_ERR_NOT_FOUND;
+        case VFS_ERR_PERM:
+                return LOS_SPAWN_ERR_PERM;
         case VFS_ERR_GENERIC:
         case VFS_ERR_INVALID_ARG:
         case VFS_ERR_INVALID_FILE_TYPE:
@@ -34,6 +36,7 @@ enum los_spawn_err spawn_process(const char *path, size_t argc,
         case VFS_ERR_FEAT_NOT_SUPPORTED:
         case VFS_ERR_OUT_OF_SPACE:
         case VFS_ERR_ALREADY_EXISTS:
+        case VFS_ERR_NOT_EMPTY:
                 return LOS_SPAWN_ERR_EXEC_FILE;
         }
 
