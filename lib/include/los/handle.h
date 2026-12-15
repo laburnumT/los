@@ -1,7 +1,6 @@
 #ifndef LOS_LIB_HANDLE_H
 #define LOS_LIB_HANDLE_H
 
-#include <_helper.h>
 #include <stddef.h>
 #include <stdint.h>
 

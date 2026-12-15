@@ -1,9 +1,8 @@
 #include <_helper.h>
 #include <libelf.h>
 #include <mm/mm.h>
+#include <stddef.h>
 #include <stdint.h>
-#include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
 
 #include <kernel/mm.h>
