@@ -12,3 +12,8 @@ __attribute__((weak)) void *c_mm_alloc_pages(size_t cnt, enum mm_gp attributes)
                          : "memory");
         return ret;
 }
+
+[[noreturn]] void c_exit(int status)
+{
+        __asm__("int 0x80\n" : : "a"(LOS_SYS_EXIT), "b"(status) :);
+}

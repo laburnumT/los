@@ -12,7 +12,7 @@ unsigned long long strtoull(const char *restrict nptr, char **restrict endptr,
                             int base);
 
 #if defined(__is_libk) || defined(__is_kernel)
-#include <mm/mm.h>
+        #include <mm/mm.h>
 
 void *k_malloc(size_t size, enum mm_gp flags);
 void *k_realloc(void *ptr, size_t size, enum mm_gp flags);
@@ -22,5 +22,7 @@ void *malloc(size_t size);
 void *calloc(size_t nmemb, size_t size);
 void *realloc(void *ptr, size_t size);
 void free(void *ptr);
+
+[[noreturn]] void exit(int status);
 
 #endif

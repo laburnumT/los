@@ -1,8 +1,12 @@
 #include "stdlib.h"
 
+#include <_helper.h>
 #include <ctype.h>
 #include <limits.h>
 #include <stdint.h>
+
+[[noreturn]] void k_exit(int status);
+[[noreturn]] void c_exit(int status);
 
 int atoi(const char *nptr)
 {
@@ -102,4 +106,12 @@ unsigned long int strtoul(const char *restrict nptr, char **restrict endptr,
 long int strtol(const char *restrict nptr, char **restrict endptr, int base)
 {
         return (long int)strtoll(nptr, endptr, base);
+}
+
+[[noreturn]] void exit(int status)
+{
+        if (__is_defined(__is_libc))
+                c_exit(status);
+        if (__is_defined(__is_libk))
+                k_exit(status);
 }
