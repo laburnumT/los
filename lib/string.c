@@ -1,5 +1,6 @@
 #include "string.h"
 
+#include <stddef.h>
 #include <stdlib.h>
 
 size_t strlen(const char *str)
@@ -82,8 +83,9 @@ int memcmp(const void *s1, const void *s2, size_t n)
 {
         const unsigned char *c1 = s1;
         const unsigned char *c2 = s2;
-        for (size_t i = 0; i < n && *c1 == *c2; ++i, ++c1, ++c2)
-                ;
-
-        return c1 - c2;
+        for (size_t i = 0; i < n; ++i) {
+                if (c1[i] != c2[i])
+                        return c1[i] - c2[i];
+        }
+        return 0;
 }
