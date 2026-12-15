@@ -23,7 +23,7 @@ add_library(
   c_spawn.s
   c_stdio.s
   c_stdio.c
-  c_stdlib.s
+  c_stdlib.c
   c_stdtimer.s
 
   c_sched.c
