@@ -6,6 +6,7 @@
 
 enum los_fs_err dir_open(const char *path, enum los_fs_rights rights,
                          los_handle_t *handle);
+enum los_fs_err dir_remove(const char *path);
 enum los_fs_err dir_read(los_handle_t handle, struct los_dir_entry *out_entry);
 
 #endif

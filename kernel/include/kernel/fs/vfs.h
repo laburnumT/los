@@ -33,6 +33,8 @@ enum vfs_err {
         VFS_ERR_FEAT_NOT_SUPPORTED,
         VFS_ERR_OUT_OF_SPACE,
         VFS_ERR_ALREADY_EXISTS,
+        VFS_ERR_NOT_EMPTY,
+        VFS_ERR_PERM,
 };
 
 struct vfs_dev_iface {
@@ -96,6 +98,8 @@ struct vfs_ops {
                                enum vfs_filetype ft,
                                enum vfs_node_permissions perm,
                                struct vfs_node **ret);
+        enum vfs_err (*remove)(struct vfs_node *parent, const char *name,
+                               struct vfs_node *child);
 };
 
 struct vfs_file {
@@ -116,6 +120,8 @@ enum vfs_err vfs_unmount(struct vfs_mount *mnt);
 enum vfs_err vfs_file_open(struct vfs_node *root, const char *path,
                            enum vfs_node_permissions perms, uint8_t can_create,
                            struct vfs_file **ret);
+enum vfs_err vfs_remove(struct vfs_node *root, const char *path,
+                        uint8_t rm_dir);
 enum vfs_err vfs_file_close(struct vfs_file *file);
 
 enum vfs_err vfs_file_read(struct vfs_file *file, void *buffer, size_t count,

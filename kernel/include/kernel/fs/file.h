@@ -15,5 +15,6 @@ enum los_fs_err file_read(los_handle_t handle, void *buff, size_t count,
                           size_t *bytes_read);
 enum los_fs_err file_write(los_handle_t handle, const void *buff, size_t count,
                            size_t *bytes_written);
+enum los_fs_err file_remove(const char *path);
 
 #endif
