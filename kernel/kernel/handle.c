@@ -233,7 +233,7 @@ enum los_handle_err handle_query(const struct los_handle_table *table,
                                  struct los_handle_info *out_info)
 {
         if (!table || !out_info)
-                return LOS_HANDLE_ERR_GENERIC;
+                return LOS_HANDLE_ERR_INVALID_ARG;
 
         if (handle == LOS_INVALID_HANDLE)
                 return LOS_HANDLE_ERR_INVALID_HANDLE;
