@@ -80,7 +80,7 @@ static void sched_free_user_stack(struct mm_struct *space, size_t stack_size)
 }
 
 void sched_arch_init_process(struct los_process *process,
-                             size_t user_stack_size, int argc,
+                             size_t user_stack_size, size_t argc,
                              const char **argv)
 {
         size_t kernel_stack_size     = KERNEL_STACK_SIZE;

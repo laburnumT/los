@@ -65,7 +65,7 @@ void sched_proc_unref(struct los_process *proc)
 }
 
 struct los_process *
-sched_create_process(const char *name, int argc, const char **argv,
+sched_create_process(const char *name, size_t argc, const char **argv,
                      struct libelf_state *state, size_t user_stack_size,
                      uint8_t can_preempt, struct vfs_node *cwd,
                      size_t handle_cnt, const los_handle_t *parent_handles)

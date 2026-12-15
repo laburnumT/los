@@ -36,7 +36,7 @@ void sched_init(void);
 
 struct los_process *sched_get_current(void);
 struct los_process *
-sched_create_process(const char *name, int argc, const char **argv,
+sched_create_process(const char *name, size_t argc, const char **argv,
                      struct libelf_state *state, size_t user_stack_size,
                      uint8_t can_preempt, struct vfs_node *cwd,
                      size_t handle_cnt, const los_handle_t *parent_handles);
@@ -46,7 +46,7 @@ void schedule(void);
 
 void sched_arch_init_idle(struct los_process *idle);
 void sched_arch_init_process(struct los_process *process,
-                             size_t user_stack_size, int argc,
+                             size_t user_stack_size, size_t argc,
                              const char **argv);
 void sched_arch_switch_context(struct los_process *pcurrent);
 void sched_arch_free_process(struct los_process *process);
