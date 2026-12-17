@@ -7,79 +7,92 @@
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
-#include <types/file.h>
 
 #include <los/fs.h>
 #include <los/handle.h>
 
-struct _FILE {
-        los_handle_t handle;
+#include "stdio_internal.h"
+
+struct _FILE *stdin = &(struct _FILE){
+    .source = vga_source,
+};
+struct _FILE *stdout = &(struct _FILE){
+    .sink = vga_sink,
 };
 
-struct los_dir {
-        los_handle_t handle;
-};
+static size_t vga_source(struct _FILE *stream, void *buff, size_t len,
+                         size_t *bytes_read)
+{
+        if (!stream || !buff || !bytes_read)
+                return 0;
 
-int k_putchar(int c);
-int k_getchar(void);
-enum los_fs_err k_fopen(const char *restrict filename,
-                        enum los_fs_rights rights, los_handle_t *out_handle);
-enum los_fs_err k_file_remove(const char *restrict path);
-enum los_fs_err k_fread(void *restrict ptr, size_t size, los_handle_t handle,
-                        size_t *bytes_read);
-enum los_fs_err k_fwrite(const void *restrict ptr, size_t size,
-                         los_handle_t handle, size_t *bytes_read);
-enum los_fs_err k_dir_open(const char *restrict path, enum los_fs_rights rights,
-                           los_handle_t *out_handle);
-enum los_fs_err k_dir_remove(const char *restrict path);
-enum los_fs_err k_dir_read(los_handle_t handle, struct los_dir_entry *entry);
-int c_putchar(int c);
-int c_getchar(void);
-enum los_fs_err c_fopen(const char *restrict filename,
-                        enum los_fs_rights rights, los_handle_t *out_handle);
-enum los_fs_err c_file_remove(const char *restrict path);
-enum los_fs_err c_fread(void *restrict ptr, size_t size, los_handle_t handle,
-                        size_t *bytes_read);
-enum los_fs_err c_fwrite(const void *restrict ptr, size_t size,
-                         los_handle_t handle, size_t *bytes_read);
-enum los_fs_err c_dir_open(const char *restrict path, enum los_fs_rights rights,
-                           los_handle_t *out_handle);
-enum los_fs_err c_dir_remove(const char *restrict path);
-enum los_fs_err c_dir_read(los_handle_t handle, struct los_dir_entry *entry,
-                           size_t n);
+        int (*func)();
+        if (__is_defined(__is_libk))
+                func = k_vga_source;
+        if (__is_defined(__is_libc))
+                func = c_vga_source;
 
-enum : uint8_t {
-        FMT_LEFT_JUSTIFIED = 0x1 << 0,
-        FMT_LEADING_SIGN   = 0x1 << 1,
-        FMT_SPACE          = 0x1 << 2,
-        FMT_ALTERNATE_FORM = 0x1 << 3,
-        FMT_PAD_0          = 0x1 << 4,
-};
+        unsigned char *s = buff;
+        size_t cnt       = 0;
+        for (size_t i = 0; i < len; ++i) {
+                int c = func();
+                if (c == EOF)
+                        return 1;
+                s[i] = c;
+                ++cnt;
+        }
 
-struct stdio_format_type {
-        uint8_t flag;
-        uint8_t field_width;
-        uint8_t precision;
-        uint8_t length;
-        enum stdio_conv_format : uint8_t {
-                CONV_SDEC,
-                CONV_UBIN,
-                CONV_UOCT,
-                CONV_UDEC,
-                CONV_UHEX_LOW,
-                CONV_UHEX_UP,
-                CONV_POINT,
-                CONV_CHAR,
-                CONV_STR,
-                CONV_PERCENT,
-                // TODO(laburnumT): Support floats
-        } conversion;
-};
+        *bytes_read = cnt;
+        return 0;
+}
 
-struct buff {
-        size_t size;
-        char *buff;
-};
+static size_t vga_sink(struct _FILE *stream, const void *buff, size_t len,
+                       size_t *bytes_written)
+{
+        if (!stream || !buff || !bytes_written)
+                return 0;
+
+        int (*func)(int c);
+        if (__is_defined(__is_libk))
+                func = k_vga_sink;
+        if (__is_defined(__is_libc))
+                func = c_vga_sink;
+
+        const unsigned char *s = buff;
+        size_t cnt             = 0;
+        for (size_t i = 0; i < len; ++i) {
+                if (func(s[i]) != s[i])
+                        return 1;
+                ++cnt;
+        }
+
+        *bytes_written = cnt;
+        return 0;
+}
+
+static enum los_fs_err file_source(struct _FILE *stream, void *buff, size_t len,
+                                   size_t *bytes_read)
+{
+        if (!stream)
+                return LOS_FS_ERR_INVALID_ARG;
+
+        if (__is_defined(__is_libk))
+                return k_fread(buff, len, stream->handle, bytes_read);
+        if (__is_defined(__is_libc))
+                return c_fread(buff, len, stream->handle, bytes_read);
+}
+
+static enum los_fs_err file_sink(struct _FILE *stream, const void *buff,
+                                 size_t len, size_t *bytes_written)
+{
+        if (!stream)
+                return LOS_FS_ERR_INVALID_ARG;
+
+        if (__is_defined(__is_libk))
+                return k_fwrite(buff, len, stream->handle, bytes_written);
+        if (__is_defined(__is_libc))
+                return c_fwrite(buff, len, stream->handle, bytes_written);
+}
 
 static void parse_format(const char *restrict *restrict format,
                          struct stdio_format_type *fmt_type)
@@ -247,22 +260,6 @@ static void rev_string(char *restrict buff, size_t len)
                 buff[len - i - 1] = tmp;
         }
 }
-
-// TODO(laburnumT) Move to commented out version when GCC supports c23 typeof
-
-// #define is_signed_type(t) \
-//         _Generic(typeof(t), \
-//             int8_t: 1, \
-//             int16_t: 1, \
-//             int32_t: 1, \
-//             int64_t: 1, \ default: 0)
-
-// #define get_larger_type(t1, t2) \
-//         typeof(sizeof(t1) > sizeof(t2) ? (typeof(t1)){} : (typeof(t2)){})
-
-// #define int_or_larger(t) \
-//         typeof(is_signed_type(t) ? (get_larger_type(t, int)){} \
-//                                  : (get_larger_type(t, unsigned int)){})
 
 #define stdio_get_larger_type(t1, t2)                                          \
         typeof(sizeof(t1) > sizeof(t2) ? (typeof(t1)){} /* NOLINT */           \
@@ -433,31 +430,46 @@ static int fmt_to_str(struct buff *buff, const struct stdio_format_type *fmt,
         return (int)cnt;
 }
 
+int fputc(int c, struct _FILE *stream)
+{
+        if (!stream || !stream->sink)
+                return EOF;
+        unsigned char cpy = c;
+        size_t n_written  = 0;
+        stream->sink(stream, &cpy, sizeof(cpy), &n_written);
+        if (n_written == sizeof(cpy))
+                return c;
+        return EOF;
+}
+
+int putc(int c, struct _FILE *stream)
+{
+        return fputc(c, stream);
+}
+
 int putchar(int c)
 {
-        if (__is_defined(__is_libk))
-                return k_putchar(c);
-        if (__is_defined(__is_libc))
-                return c_putchar(c);
+        return fputc(c, stdout);
 }
 
 int fgetc(struct _FILE *stream)
 {
         if (!stream)
                 return EOF;
-        int c;
+        int c = 0;
         if (los_fread(&c, 1, stream, &(size_t){}))
                 return EOF;
         return c;
 }
 
+int getc(struct _FILE *stream)
+{
+        return fgetc(stream);
+}
+
 int getchar(void)
 {
-        if (__is_defined(__is_libk))
-                return k_getchar();
-        if (__is_defined(__is_libc))
-                return c_getchar();
-        unreachable();
+        return fgetc(stdin);
 }
 
 enum los_fs_err los_fread(void *restrict ptr, size_t size,
@@ -465,23 +477,21 @@ enum los_fs_err los_fread(void *restrict ptr, size_t size,
 {
         if (!stream)
                 return LOS_FS_ERR_INVALID_ARG;
+        if (!stream->source)
+                return LOS_FS_ERR_NOT_SUPPORTED;
 
-        if (__is_defined(__is_libk))
-                return k_fread(ptr, size, stream->handle, bytes_read);
-        if (__is_defined(__is_libc))
-                return c_fread(ptr, size, stream->handle, bytes_read);
+        return stream->source(stream, ptr, size, bytes_read);
 }
 
 enum los_fs_err los_fwrite(const void *restrict ptr, size_t size,
-                           struct _FILE *restrict stream, size_t *bytes_read)
+                           struct _FILE *restrict stream, size_t *bytes_written)
 {
         if (!stream)
                 return LOS_FS_ERR_INVALID_ARG;
+        if (!stream->sink)
+                return LOS_FS_ERR_NOT_SUPPORTED;
 
-        if (__is_defined(__is_libk))
-                return k_fwrite(ptr, size, stream->handle, bytes_read);
-        if (__is_defined(__is_libc))
-                return c_fwrite(ptr, size, stream->handle, bytes_read);
+        return stream->sink(stream, ptr, size, bytes_written);
 }
 
 size_t fread(void *restrict ptr, size_t size, size_t nmemb,
@@ -493,25 +503,26 @@ size_t fread(void *restrict ptr, size_t size, size_t nmemb,
         return ret / size;
 }
 
-static int put_str(const char *s)
+int fputs(const char *restrict s, FILE *restrict stream)
 {
+        if (!stream || !stream->sink)
+                return EOF;
         for (; *s; ++s) {
-                if (putchar(*s) != *s)
+                if (fputc(*s, stream) != *s)
                         return EOF;
         }
+        if (fputc('\n', stream) != '\n')
+                return EOF;
         return 0;
 }
 
 int puts(const char *s)
 {
-        if (put_str(s) == EOF)
-                return EOF;
-
-        putchar('\n');
-        return 0;
+        return fputs(s, stdout);
 }
 
-int vprintf(const char *restrict format, va_list arg)
+int vfprintf(struct _FILE *restrict stream, const char *restrict format,
+             va_list arg)
 {
         static struct buff buff = {};
         if (!buff.buff) {
@@ -521,8 +532,12 @@ int vprintf(const char *restrict format, va_list arg)
         size_t cnt = 0;
         for (cnt = 0; *format; ++format) {
                 if (*format != '%') {
-                        ++cnt;
-                        putchar(*format);
+                        size_t bytes_written = 0;
+                        size_t err =
+                            stream->sink(stream, format, 1, &bytes_written);
+                        if (err)
+                                return (int)cnt;
+                        cnt += bytes_written;
                         continue;
                 }
                 ++format;
@@ -530,15 +545,41 @@ int vprintf(const char *restrict format, va_list arg)
                 parse_format(&format, &fmt_type);
                 --format;
                 if (fmt_type.conversion == CONV_PERCENT) {
-                        ++cnt;
-                        putchar('%');
+                        size_t bytes_written = 0;
+                        size_t err           = stream->sink(
+                            stream, &(char){'%'}, 1, &bytes_written);
+                        if (err)
+                                return (int)cnt;
+                        cnt += bytes_written;
                         continue;
                 }
-                cnt += fmt_to_str(&buff, &fmt_type, &arg);
-                put_str(buff.buff);
+                size_t len           = fmt_to_str(&buff, &fmt_type, &arg);
+                size_t bytes_written = 0;
+                enum los_fs_err err =
+                    stream->sink(stream, buff.buff, len, &bytes_written);
+                if (err)
+                        return (int)cnt;
+                cnt += bytes_written;
         }
 
         return (int)cnt;
+}
+
+int vprintf(const char *restrict format, va_list arg)
+{
+        return vfprintf(stdout, format, arg);
+}
+
+int fprintf(struct _FILE *stream, const char *restrict format, ...)
+{
+        va_list arg;
+        va_start(arg, format);
+
+        int cnt = vfprintf(stream, format, arg);
+
+        va_end(arg);
+
+        return cnt;
 }
 
 int printf(const char *restrict format, ...)
@@ -554,9 +595,9 @@ int printf(const char *restrict format, ...)
 }
 
 enum los_fs_err los_fopen(const char *restrict filename,
-                          enum los_fs_rights rights, FILE **fp)
+                          enum los_fs_rights rights, struct _FILE **ret)
 {
-        if (!filename || !fp)
+        if (!filename || !ret)
                 return LOS_FS_ERR_INVALID_ARG;
 
         los_handle_t h;
@@ -574,18 +615,23 @@ enum los_fs_err los_fopen(const char *restrict filename,
         if (h == LOS_INVALID_HANDLE)
                 return LOS_FS_ERR_GENERIC;
 
-        *fp = malloc(sizeof(**fp));
-        if (!*fp) {
+        struct _FILE *fp = malloc(sizeof(*fp));
+        if (!fp) {
                 los_handle_close(h);
                 return LOS_FS_ERR_NO_MEMORY;
         }
+        *fp = (struct _FILE){
+            .handle = h,
+            .source = file_source,
+            .sink   = file_sink,
+        };
 
-        (*fp)->handle = h;
+        *ret = fp;
 
         return LOS_FS_ERR_OK;
 }
 
-FILE *fopen(const char *restrict filename, const char *restrict mode)
+struct _FILE *fopen(const char *restrict filename, const char *restrict mode)
 {
         if (!mode)
                 return nullptr;
