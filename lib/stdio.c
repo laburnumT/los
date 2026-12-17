@@ -612,7 +612,7 @@ enum los_fs_err los_fopen(const char *restrict filename,
                         return err;
         }
 
-        if (h == LOS_INVALID_HANDLE)
+        if (h == LOS_HANDLE_INVALID)
                 return LOS_FS_ERR_GENERIC;
 
         struct _FILE *fp = malloc(sizeof(*fp));
@@ -667,7 +667,7 @@ enum los_fs_err los_fclose(struct _FILE *stream)
         case LOS_HANDLE_ERR_INVALID_ARG:
                 return LOS_FS_ERR_GENERIC;
         }
-        stream->handle = LOS_INVALID_HANDLE;
+        stream->handle = LOS_HANDLE_INVALID;
         free(stream);
         return LOS_FS_ERR_OK;
 }
@@ -718,7 +718,7 @@ enum los_fs_err los_dir_open(const char *restrict path,
                         return err;
         }
 
-        if (h == LOS_INVALID_HANDLE)
+        if (h == LOS_HANDLE_INVALID)
                 return LOS_FS_ERR_GENERIC;
 
         *dir = malloc(sizeof(**dir));
@@ -746,7 +746,7 @@ enum los_fs_err los_dir_close(struct los_dir *dir)
         case LOS_HANDLE_ERR_INVALID_ARG:
                 return LOS_FS_ERR_GENERIC;
         }
-        dir->handle = LOS_INVALID_HANDLE;
+        dir->handle = LOS_HANDLE_INVALID;
         free(dir);
         return LOS_FS_ERR_OK;
 }

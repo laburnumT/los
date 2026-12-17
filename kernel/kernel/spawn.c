@@ -77,7 +77,7 @@ enum los_spawn_err spawn_process(const char *path, size_t argc,
         los_handle_t h = handle_create(
             current->handle_table, LOS_HANDLE_TYPE_PROC, 0, new_process);
         sched_proc_unref(new_process);
-        if (h == LOS_INVALID_HANDLE)
+        if (h == LOS_HANDLE_INVALID)
                 return LOS_SPAWN_ERR_GENERIC;
 
         sched_add_process(new_process);

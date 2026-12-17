@@ -168,7 +168,7 @@ static uint32_t _file_open(uint32_t path, uint32_t flags, uint32_t out_handle,
                 free(k_path);
         };
 
-        los_handle_t k_handle = LOS_INVALID_HANDLE;
+        los_handle_t k_handle = LOS_HANDLE_INVALID;
 
         auto err = file_open(k_path, (enum los_fs_rights)flags, &k_handle);
 
@@ -218,7 +218,7 @@ static uint32_t _dir_open(uint32_t path, uint32_t flags, uint32_t out_handle,
                 free(k_path);
         };
 
-        los_handle_t k_handle = LOS_INVALID_HANDLE;
+        los_handle_t k_handle = LOS_HANDLE_INVALID;
 
         auto err = dir_open(k_path, (enum los_fs_rights)flags, &k_handle);
 
@@ -381,7 +381,7 @@ static uint32_t _spawn(uint32_t path, uint32_t argc, uint32_t argv,
                 handles_size)
                 return LOS_SPAWN_ERR_GENERIC;
 
-        los_handle_t k_out_handle = LOS_INVALID_HANDLE;
+        los_handle_t k_out_handle = LOS_HANDLE_INVALID;
 
         auto err = spawn_process(k_path,
                                  (size_t)argc,

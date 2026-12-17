@@ -13,7 +13,7 @@
 
 enum los_fs_err dir_read(los_handle_t handle, struct los_dir_entry *out_entry)
 {
-        if (handle == LOS_INVALID_HANDLE || !out_entry)
+        if (handle == LOS_HANDLE_INVALID || !out_entry)
                 return LOS_FS_ERR_INVALID_ARG;
 
         auto current = sched_get_current();
@@ -70,7 +70,7 @@ enum los_fs_err dir_open(const char *path, enum los_fs_rights rights,
 
         los_handle_t h = handle_create(
             current->handle_table, LOS_HANDLE_TYPE_DIR, rights, dir);
-        if (h == LOS_INVALID_HANDLE) {
+        if (h == LOS_HANDLE_INVALID) {
                 vfs_dir_close(dir);
                 return LOS_FS_ERR_GENERIC;
         }

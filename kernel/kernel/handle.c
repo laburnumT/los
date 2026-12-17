@@ -113,7 +113,7 @@ static uint8_t handle_table_resize(struct los_handle_table *table)
 static struct los_kernel_handle *
 handle_get_internal(const struct los_handle_table *table, los_handle_t handle)
 {
-        if (!table || handle == LOS_INVALID_HANDLE)
+        if (!table || handle == LOS_HANDLE_INVALID)
                 return nullptr;
 
         size_t idx = (size_t)handle - 1;
@@ -134,7 +134,7 @@ enum los_handle_err handle_get(const struct los_handle_table *table,
         if (!table || !ret)
                 return LOS_HANDLE_ERR_GENERIC;
 
-        if (handle == LOS_INVALID_HANDLE)
+        if (handle == LOS_HANDLE_INVALID)
                 return LOS_HANDLE_ERR_INVALID_HANDLE;
 
         size_t idx = (size_t)handle - 1;
@@ -162,7 +162,7 @@ enum los_handle_err handle_close(struct los_handle_table *table,
         if (!table)
                 return LOS_HANDLE_ERR_GENERIC;
 
-        if (handle == LOS_INVALID_HANDLE)
+        if (handle == LOS_HANDLE_INVALID)
                 return LOS_HANDLE_ERR_INVALID_HANDLE;
 
         size_t idx = (size_t)handle - 1;
@@ -195,7 +195,7 @@ enum los_handle_err handle_inherit(struct los_handle_table *child_table,
 
         if (handle_create(
                 child_table, p_handle->type, req_rights, p_handle->object) ==
-            LOS_INVALID_HANDLE)
+            LOS_HANDLE_INVALID)
                 return LOS_HANDLE_ERR_GENERIC;
 
         return LOS_HANDLE_ERR_OK;
@@ -206,10 +206,10 @@ los_handle_t handle_create(struct los_handle_table *table,
                            void *object)
 {
         if (!table || type == LOS_HANDLE_TYPE_NONE || !object)
-                return LOS_INVALID_HANDLE;
+                return LOS_HANDLE_INVALID;
 
         if (table->cnt >= table->size && !handle_table_resize(table))
-                return LOS_INVALID_HANDLE;
+                return LOS_HANDLE_INVALID;
 
         for (size_t i = 0; i < table->size; ++i) {
                 auto h = table->handles + i;
@@ -225,7 +225,7 @@ los_handle_t handle_create(struct los_handle_table *table,
                 return (los_handle_t)(i + 1);
         }
 
-        return LOS_INVALID_HANDLE;
+        return LOS_HANDLE_INVALID;
 }
 
 enum los_handle_err handle_query(const struct los_handle_table *table,
@@ -235,7 +235,7 @@ enum los_handle_err handle_query(const struct los_handle_table *table,
         if (!table || !out_info)
                 return LOS_HANDLE_ERR_INVALID_ARG;
 
-        if (handle == LOS_INVALID_HANDLE)
+        if (handle == LOS_HANDLE_INVALID)
                 return LOS_HANDLE_ERR_INVALID_HANDLE;
 
         auto h = handle_get_internal(table, handle);

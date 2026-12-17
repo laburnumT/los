@@ -6,7 +6,7 @@
 
 typedef size_t los_handle_t;
 
-enum : los_handle_t { LOS_INVALID_HANDLE = 0 };
+enum : los_handle_t { LOS_HANDLE_INVALID = 0 };
 
 enum los_handle_type : uint8_t {
         LOS_HANDLE_TYPE_NONE,

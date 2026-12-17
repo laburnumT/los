@@ -14,7 +14,7 @@
 enum los_fs_err file_read(los_handle_t handle, void *buff, size_t count,
                           size_t *bytes_read)
 {
-        if (handle == LOS_INVALID_HANDLE || !buff)
+        if (handle == LOS_HANDLE_INVALID || !buff)
                 return LOS_FS_ERR_INVALID_ARG;
 
         auto current = sched_get_current();
@@ -42,7 +42,7 @@ enum los_fs_err file_read(los_handle_t handle, void *buff, size_t count,
 enum los_fs_err file_write(los_handle_t handle, const void *buff, size_t count,
                            size_t *bytes_written)
 {
-        if (handle == LOS_INVALID_HANDLE || !buff)
+        if (handle == LOS_HANDLE_INVALID || !buff)
                 return LOS_FS_ERR_INVALID_ARG;
 
         auto current = sched_get_current();
@@ -94,7 +94,7 @@ enum los_fs_err file_open(const char *path, enum los_fs_rights rights,
 
         los_handle_t h = handle_create(
             current->handle_table, LOS_HANDLE_TYPE_FILE, rights, file);
-        if (h == LOS_INVALID_HANDLE) {
+        if (h == LOS_HANDLE_INVALID) {
                 vfs_file_close(file);
                 return LOS_FS_ERR_GENERIC;
         }
