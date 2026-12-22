@@ -54,10 +54,11 @@ inline static enum los_fs_err convert_error(enum vfs_err err)
                 return LOS_FS_ERR_RIGHTS;
         case VFS_ERR_NOT_EMPTY:
                 return LOS_FS_ERR_NOT_EMPTY;
+        case VFS_ERR_OUT_OF_RANGE:
+                return LOS_FS_ERR_OUT_OF_RANGE;
         case VFS_ERR_CORRUPT:
         case VFS_ERR_CHECKSUM:
         case VFS_ERR_BUSY:
-        case VFS_ERR_OUT_OF_RANGE:
         case VFS_ERR_OUT_OF_SPACE:
         case VFS_ERR_ALREADY_EXISTS:
         case VFS_ERR_GENERIC:

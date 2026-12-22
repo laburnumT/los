@@ -39,7 +39,7 @@ static size_t vga_source(struct _FILE *stream, void *buff, size_t len,
         for (size_t i = 0; i < len; ++i) {
                 int c = func();
                 if (c == EOF)
-                        return 1;
+                        return LOS_FS_ERR_GENERIC;
                 s[i] = c;
                 ++cnt;
         }
@@ -64,7 +64,7 @@ static size_t vga_sink(struct _FILE *stream, const void *buff, size_t len,
         size_t cnt             = 0;
         for (size_t i = 0; i < len; ++i) {
                 if (func(s[i]) != s[i])
-                        return 1;
+                        return LOS_FS_ERR_GENERIC;
                 ++cnt;
         }
 
@@ -94,6 +94,18 @@ static enum los_fs_err file_sink(struct _FILE *stream, const void *buff,
                 return k_fwrite(buff, len, stream->handle, bytes_written);
         if (__is_defined(__is_libc))
                 return c_fwrite(buff, len, stream->handle, bytes_written);
+}
+
+static enum los_fs_err file_fseek(struct _FILE *stream, long offset,
+                                  enum stdio_seek_origin origin)
+{
+        if (!stream)
+                return LOS_FS_ERR_INVALID_ARG;
+
+        if (__is_defined(__is_libk))
+                return k_fseek(stream->handle, offset, origin);
+        if (__is_defined(__is_libc))
+                return c_fseek(stream->handle, offset, origin);
 }
 
 static void parse_format(const char *restrict *restrict format,
@@ -656,6 +668,7 @@ static enum los_fs_err los_fopen_internal(const char *restrict filename,
             .handle = h,
             .source = file_source,
             .sink   = file_sink,
+            .fseek  = file_fseek,
         };
 
         *ret = fp;
@@ -704,6 +717,31 @@ struct _FILE *fopen(const char *restrict filename, const char *restrict mode)
                 return nullptr;
 
         return fp;
+}
+
+enum los_fs_err los_fseek(struct _FILE *stream, long offset,
+                          enum stdio_seek_origin origin)
+{
+        if (!stream)
+                return LOS_FS_ERR_INVALID_ARG;
+        if (!stream->fseek)
+                return LOS_FS_ERR_NOT_SUPPORTED;
+
+        auto err = stream->fseek(stream, offset, origin);
+        if (err)
+                return err;
+        stream->pushback_pos = 0;
+        return LOS_FS_ERR_OK;
+}
+
+int fseek(struct _FILE *stream, long int offset, int origin)
+{
+        return los_fseek(stream, offset, origin);
+}
+
+void rewind(struct _FILE *stream)
+{
+        los_fseek(stream, 0, SEEK_SET);
 }
 
 enum los_fs_err los_fclose(struct _FILE *stream)

@@ -20,6 +20,7 @@ enum : uint32_t {
         LOS_SYS_DIR_READ,
         LOS_SYS_FILE_REMOVE,
         LOS_SYS_DIR_REMOVE,
+        LOS_SYS_FILE_SEEK,
         LOS_SYS_DIR_CREATE,
 };
 

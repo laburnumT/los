@@ -7,8 +7,17 @@
 
 #define EOF (-1)
 
+enum stdio_seek_origin : int {
+        SEEK_SET,
+        SEEK_CUR,
+        SEEK_END,
+};
+
 extern FILE *stdin;
 extern FILE *stdout;
+
+int fseek(FILE *stream, long int offset, int origin);
+void rewind(FILE *stream);
 
 FILE *fopen(const char *restrict filename, const char *restrict mode);
 int fclose(FILE *stream);

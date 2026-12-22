@@ -35,6 +35,7 @@ int main(int argc, char **argv)
         case LOS_FS_ERR_ALREADY_EXISTS:
         case LOS_FS_ERR_NOT_SUPPORTED:
         case LOS_FS_ERR_NOT_EMPTY:
+        case LOS_FS_ERR_OUT_OF_RANGE:
                 printf("%s: Internal error\n", prog_name);
                 return 1;
         }
@@ -58,6 +59,7 @@ int main(int argc, char **argv)
         case LOS_FS_ERR_NOT_SUPPORTED:
         case LOS_FS_ERR_NOT_EMPTY:
         case LOS_FS_ERR_INVALID_MODE:
+        case LOS_FS_ERR_OUT_OF_RANGE:
                 printf("%s: Internal error\n", prog_name);
                 return 1;
         }

@@ -1,4 +1,5 @@
 #include <stddef.h>
+#include <stdio.h>
 
 #include <los/fs.h>
 #include <los/handle.h>
@@ -82,6 +83,17 @@ __attribute__((weak)) enum los_fs_err c_fwrite(const void *restrict ptr,
                   "d"(size),
                   "S"(bytes_written)
                 : "memory");
+        return err;
+}
+
+__attribute__((weak)) enum los_fs_err c_fseek(los_handle_t handle, long offset,
+                                              enum stdio_seek_origin origin)
+{
+        enum los_fs_err err;
+        __asm__("int 0x80\n"
+                : "=a"(err)
+                : "a"(LOS_SYS_FILE_SEEK), "b"(handle), "c"(offset), "d"(origin)
+                :);
         return err;
 }
 

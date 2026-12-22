@@ -22,6 +22,7 @@ enum los_fs_err : size_t {
         LOS_FS_ERR_NOT_SUPPORTED,
         LOS_FS_ERR_NOT_EMPTY,
         LOS_FS_ERR_INVALID_MODE,
+        LOS_FS_ERR_OUT_OF_RANGE,
 };
 
 enum los_fs_filetype : uint8_t {

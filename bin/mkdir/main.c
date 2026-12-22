@@ -42,6 +42,7 @@ int main(int argc, char **argv)
                 case LOS_FS_ERR_INVALID_ARG:
                 case LOS_FS_ERR_NOT_EMPTY:
                 case LOS_FS_ERR_INVALID_MODE:
+                case LOS_FS_ERR_OUT_OF_RANGE:
                         printf("%s: Internal error\n", prog_name);
                         ret = 1;
                         continue;

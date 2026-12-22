@@ -3,6 +3,7 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#include <stdio.h>
 
 #include <los/fs.h>
 #include <los/handle.h>
@@ -15,12 +16,16 @@ struct _FILE {
                          size_t *bytes_read);
         size_t (*sink)(struct _FILE *stream, const void *buff, size_t len,
                        size_t *bytes_written);
+        size_t (*fseek)(struct _FILE *stream, long offset,
+                        enum stdio_seek_origin origin);
 };
 
 struct los_dir {
         los_handle_t handle;
 };
 
+enum los_fs_err k_fseek(los_handle_t handle, long offset,
+                        enum stdio_seek_origin origin);
 enum los_fs_err k_fopen(const char *restrict filename, enum los_fs_mode mode,
                         los_handle_t *out_handle);
 enum los_fs_err k_file_remove(const char *restrict path);
@@ -34,6 +39,9 @@ enum los_fs_err k_dir_open(const char *restrict path, enum los_fs_mode mode,
                            los_handle_t *out_handle);
 enum los_fs_err k_dir_remove(const char *restrict path);
 enum los_fs_err k_dir_read(los_handle_t handle, struct los_dir_entry *entry);
+
+enum los_fs_err c_fseek(los_handle_t handle, long offset,
+                        enum stdio_seek_origin origin);
 enum los_fs_err c_fopen(const char *restrict filename, enum los_fs_mode mode,
                         los_handle_t *out_handle);
 enum los_fs_err c_file_remove(const char *restrict path);

@@ -1,5 +1,6 @@
 #include <stddef.h>
 #include <stdint.h>
+#include <stdio.h>
 
 #include <kernel/fs/file.h>
 #include <kernel/fs/vfs.h>
@@ -10,6 +11,51 @@
 #include <los/handle.h>
 
 #include "fs_internal.h"
+
+enum los_fs_err file_seek(los_handle_t handle, long offset,
+                          enum stdio_seek_origin origin)
+{
+        if (handle == LOS_HANDLE_INVALID)
+                return LOS_FS_ERR_INVALID_ARG;
+
+        auto current = sched_get_current();
+        if (!current || !current->handle_table)
+                return LOS_FS_ERR_GENERIC;
+
+        struct vfs_file *file = nullptr;
+        auto err              = handle_get(current->handle_table,
+                              handle,
+                              LOS_HANDLE_TYPE_FILE,
+                              0,
+                              (void **)&file);
+        if (err)
+                return LOS_FS_ERR_GENERIC;
+
+        switch (origin) {
+        case SEEK_SET:
+                if (offset < 0 || (size_t)offset > file->node->size)
+                        return LOS_FS_ERR_OUT_OF_RANGE;
+                file->offset = offset;
+                break;
+        case SEEK_CUR:
+                if (offset < 0 && (size_t)(-1 * offset) > file->offset)
+                        return LOS_FS_ERR_OUT_OF_RANGE;
+                if (offset > 0 &&
+                    file->offset + (size_t)offset > file->node->size)
+                        return LOS_FS_ERR_OUT_OF_RANGE;
+                file->offset += offset;
+                break;
+        case SEEK_END:
+                if (offset < 0 || (size_t)offset > file->node->size)
+                        return LOS_FS_ERR_OUT_OF_RANGE;
+                file->offset = file->node->size - offset;
+                break;
+        default:
+                return LOS_FS_ERR_INVALID_ARG;
+        }
+
+        return LOS_FS_ERR_OK;
+}
 
 enum los_fs_err file_read(los_handle_t handle, void *buff, size_t count,
                           size_t *bytes_read)

@@ -495,6 +495,15 @@ static uint32_t _handle_close(uint32_t handle, [[maybe_unused]] uint32_t arg2,
         return handle_close(current->handle_table, handle);
 }
 
+static uint32_t _file_seek(uint32_t handle, uint32_t offset, uint32_t origin,
+                           [[maybe_unused]] uint32_t arg4,
+                           [[maybe_unused]] uint32_t arg5,
+                           [[maybe_unused]] uint32_t arg6)
+{
+        return file_seek(
+            (los_handle_t)handle, (long)offset, (enum stdio_seek_origin)origin);
+}
+
 static uint32_t (*syscall_funcs[])(uint32_t arg1, uint32_t arg2, uint32_t arg3,
                                    uint32_t arg4, uint32_t arg5,
                                    uint32_t arg6) = {
@@ -508,6 +517,7 @@ static uint32_t (*syscall_funcs[])(uint32_t arg1, uint32_t arg2, uint32_t arg3,
     [LOS_SYS_FILE_REMOVE]  = _file_remove,
     [LOS_SYS_FILE_READ]    = _file_read,
     [LOS_SYS_FILE_WRITE]   = _file_write,
+    [LOS_SYS_FILE_SEEK]    = _file_seek,
     [LOS_SYS_SPAWN]        = _spawn,
     [LOS_SYS_HANDLE_QUERY] = _handle_query,
     [LOS_SYS_HANDLE_CLOSE] = _handle_close,
