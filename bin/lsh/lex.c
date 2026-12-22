@@ -63,6 +63,25 @@ static void lex_element(struct buff *buff, struct tokens *tl, size_t *idx)
                           (struct lex_element){.token_t = EQUAL_LT,
                                                .str     = strdup("=")});
                 return;
+        case '<':
+                tl_append(tl,
+                          (struct lex_element){.token_t = REDIRECT_IN_LT,
+                                               .str     = strdup("<")});
+                break;
+        case '>':
+                if (buff->data[*idx + 1] == '>') {
+                        tl_append(tl,
+                                  (struct lex_element){
+                                      .token_t = REDIRECT_OUT_APPEND_LT,
+                                      .str     = strdup(">>")});
+                        ++*idx;
+                } else {
+                        tl_append(
+                            tl,
+                            (struct lex_element){.token_t = REDIRECT_OUT_LT,
+                                                 .str     = strdup(">")});
+                }
+                break;
         default:
                 break;
         }

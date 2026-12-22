@@ -4,12 +4,14 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include <los/fs.h>
 #include <los/handle.h>
 #include <los/sched.h>
 #include <los/spawn.h>
 
 #include "lex.h"
 #include "lsh.h"
+#include "parse.h"
 
 static uint8_t stop_running;
 
@@ -55,74 +57,74 @@ enum builtin {
         BUILTIN_END,
 };
 
-static void spawn_child(const char **args)
+static uint32_t spawn_child(const struct lsh_command *command,
+                            struct los_spawn_stdio_red_file *red)
 {
         los_handle_t h;
         int argc = 0;
-        for (argc = 0; args[argc]; ++argc)
+        for (argc = 0; command->args[argc]; ++argc)
                 ;
 
-        switch (los_spawn(args[0], argc, args, 0, nullptr, &h)) {
+        switch (los_spawn(command->command,
+                          argc,
+                          (const char **)command->args,
+                          nullptr,
+                          red,
+                          &h)) {
         case LOS_SPAWN_ERR_OK:
                 break;
         case LOS_SPAWN_ERR_NOT_FOUND:
-                printf("%s not found\n", args[0]);
-                return;
+                printf("%s not found\n", command->command);
+                return 1;
         case LOS_SPAWN_ERR_PERM:
-                printf("Could not read %s\n", args[0]);
-                return;
+                printf("Could not read %s\n", command->command);
+                return 1;
         case LOS_SPAWN_ERR_GENERIC:
         case LOS_SPAWN_ERR_NO_MEMORY:
         case LOS_SPAWN_ERR_EXEC_FILE:
         case LOS_SPAWN_ERR_PROCESS:
         case LOS_SPAWN_ERR_INVALID_ARG:
-                printf("Failed to spawn child %s\n", args[0]);
-                return;
+                printf("Failed to spawn child %s\n", command->command);
+                return 1;
         }
         struct los_handle_info info;
         for (los_handle_query(h, &info); !info.proc_info.has_exited;
              los_handle_query(h, &info)) {
                 los_yield();
         }
-        printf(
-            "Child (%s) exited with %u\n", args[0], info.proc_info.exit_status);
+        printf("Child (%s) exited with %u\n",
+               command->command,
+               info.proc_info.exit_status);
         if (los_handle_close(h)) {
                 printf("Error closing handle\n");
         }
         los_yield();
+        return info.proc_info.exit_status;
 }
 
-static int builtin_echo(char **args)
+static int builtin_echo(char **args, struct los_spawn_stdio_red_file *red)
 {
         for (++args; *args; ++args)
-                printf("%s ", *args);
+                (void)fprintf(red->out, "%s ", *args);
 
-        puts("");
+        (void)fputs("", red->out);
 
         return 0;
 }
 
-static int builtin_yield(char **ignore)
+static int builtin_yield(char **ignore, struct los_spawn_stdio_red_file *red)
 {
         (void)ignore;
+        (void)red;
         return los_yield() != LOS_SCHED_OK;
 }
 
-static int builtin_exit(char **ignore)
+static int builtin_exit(char **ignore, struct los_spawn_stdio_red_file *red)
 {
         (void)ignore;
+        (void)red;
         stop_running = 1;
         return 0;
-}
-
-static char **get_args(const struct tokens *tl)
-{
-        char **args   = malloc((tl->len + 1) * sizeof(*args));
-        args[tl->len] = nullptr;
-        for (size_t i = 0; i < tl->len; ++i)
-                args[i] = strdup(tl->elements[i].str);
-
-        return args;
 }
 
 static void free_args(char **args)
@@ -133,7 +135,18 @@ static void free_args(char **args)
         free(args);
 }
 
-static void run_command(const struct tokens *tl)
+static void free_command(struct lsh_command *command)
+{
+        if (!command)
+                return;
+        free(command->command);
+        free(command->red_in);
+        free(command->red_out);
+        free_args(command->args);
+        free(command);
+}
+
+static void run_command(const struct lsh_command *command)
 {
         static const char *builtins[] = {
             [BUILTIN_ECHO]  = "echo",
@@ -141,23 +154,50 @@ static void run_command(const struct tokens *tl)
             [BUILTIN_EXIT]  = "exit",
             [BUILTIN_END]   = nullptr,
         };
-        static int (*builtin_funcs[])(char **) = {
+        static int (*builtin_funcs[])(char **,
+                                      struct los_spawn_stdio_red_file *) = {
             [BUILTIN_ECHO]  = builtin_echo,
             [BUILTIN_YIELD] = builtin_yield,
             [BUILTIN_EXIT]  = builtin_exit,
         };
 
+        struct los_spawn_stdio_red_file red = {};
+        if (command->red_in) {
+                auto err = los_fopen(command->red_in, "r", &red.in);
+                if (err)
+                        return;
+        } else {
+                red.in = stdin;
+        }
+
+        defer
+        {
+                if (red.in != stdin)
+                        los_fclose(red.in);
+        };
+
+        if (command->red_out) {
+                const char *mode = command->append ? "a" : "w";
+                auto err         = los_fopen(command->red_out, mode, &red.out);
+                if (err)
+                        return;
+        } else {
+                red.out = stdout;
+        }
+
+        defer
+        {
+                if (red.out != stdout)
+                        los_fclose(red.out);
+        };
+
         for (size_t i = BUILTIN_START + 1; i < BUILTIN_END; ++i) {
-                if (!strcmp(tl->elements[0].str, builtins[i])) {
-                        auto args = get_args(tl);
-                        builtin_funcs[i](args);
-                        free_args(args);
+                if (!strcmp(command->command, builtins[i])) {
+                        builtin_funcs[i](command->args, &red);
                         return;
                 }
         }
-        auto args = get_args(tl);
-        spawn_child((const char **)args);
-        free_args(args);
+        spawn_child(command, &red);
 }
 
 int main(int argc, char **argv)
@@ -174,11 +214,9 @@ int main(int argc, char **argv)
                 printf("> ");
                 get_line(&buff);
                 auto token_list = lex(&buff);
-                if (token_list->elements[0].token_t == WORD_LT) {
-                        run_command(token_list);
-                } else {
-                        puts("Unknown command");
-                }
+                auto command    = parse(token_list);
+                run_command(command);
+                free_command(command);
                 tokens_free(token_list);
         }
         free(buff.data);

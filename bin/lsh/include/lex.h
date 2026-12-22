@@ -13,6 +13,9 @@ enum token_type {
         NEWLINE_LT,
         IO_NUMBER_LT,
         EQUAL_LT,
+        REDIRECT_IN_LT,
+        REDIRECT_OUT_LT,
+        REDIRECT_OUT_APPEND_LT,
 };
 
 struct tokens {
