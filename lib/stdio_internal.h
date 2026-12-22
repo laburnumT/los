@@ -9,6 +9,8 @@
 
 struct _FILE {
         los_handle_t handle;
+        size_t pushback_pos;
+        unsigned char pushback[4];
         size_t (*source)(struct _FILE *stream, void *buff, size_t len,
                          size_t *bytes_read);
         size_t (*sink)(struct _FILE *stream, const void *buff, size_t len,

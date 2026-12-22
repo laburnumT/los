@@ -472,15 +472,44 @@ int getchar(void)
         return fgetc(stdin);
 }
 
+int ungetc(int c, struct _FILE *stream)
+{
+        if (!stream || c == EOF)
+                return EOF;
+        if (stream->pushback_pos >=
+            sizeof(stream->pushback) / sizeof(*stream->pushback))
+                return EOF;
+
+        stream->pushback[stream->pushback_pos++] = (unsigned char)c;
+        return (int)(unsigned char)c;
+}
+
 enum los_fs_err los_fread(void *restrict ptr, size_t size,
                           struct _FILE *restrict stream, size_t *bytes_read)
 {
-        if (!stream)
+        if (!stream || !ptr || !bytes_read)
                 return LOS_FS_ERR_INVALID_ARG;
-        if (!stream->source)
+        if (size > stream->pushback_pos && !stream->source)
                 return LOS_FS_ERR_NOT_SUPPORTED;
 
-        return stream->source(stream, ptr, size, bytes_read);
+        *bytes_read = 0;
+        for (size_t i = 0; stream->pushback_pos; ++i) {
+                if (!size)
+                        return LOS_FS_ERR_OK;
+                unsigned char *buff = ptr;
+                buff[i]             = stream->pushback[--stream->pushback_pos];
+                --size;
+                ++*bytes_read;
+        }
+
+        size_t n_read = 0;
+        auto err      = stream->source(
+            stream, (unsigned char *)ptr + *bytes_read, size, &n_read);
+        if (err)
+                return err;
+
+        *bytes_read += n_read;
+        return LOS_FS_ERR_OK;
 }
 
 enum los_fs_err los_fwrite(const void *restrict ptr, size_t size,
