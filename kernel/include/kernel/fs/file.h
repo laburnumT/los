@@ -8,7 +8,7 @@
 
 struct vfs_node;
 
-enum los_fs_err file_open(const char *path, enum los_fs_rights rights,
+enum los_fs_err file_open(const char *path, enum los_fs_mode mode,
                           los_handle_t *handle);
 enum los_fs_err file_close(los_handle_t handle);
 enum los_fs_err file_read(los_handle_t handle, void *buff, size_t count,

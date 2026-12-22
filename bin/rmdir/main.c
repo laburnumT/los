@@ -43,6 +43,7 @@ int main(int argc, char **argv)
                 case LOS_FS_ERR_NO_MEMORY:
                 case LOS_FS_ERR_INVALID_ARG:
                 case LOS_FS_ERR_ALREADY_EXISTS:
+                case LOS_FS_ERR_INVALID_MODE:
                         printf("%s: Internal error\n", prog_name);
                         ret = 1;
                         break;

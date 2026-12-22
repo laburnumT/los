@@ -53,7 +53,7 @@ static enum vfs_err write(const struct vfs_dev_iface *iface, uint64_t lba,
 static unsigned char *read_file(struct vfs_mount *mnt, const char *path)
 {
         struct vfs_file *fp = nullptr;
-        if (vfs_file_open(mnt->root, path, VFS_NODE_PERM_R, 0, &fp)) {
+        if (vfs_file_open(mnt->root, path, 0, &fp)) {
                 printf("Failed to open %s\n", path);
                 panic();
         }

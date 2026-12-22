@@ -170,7 +170,7 @@ static uint32_t _file_open(uint32_t path, uint32_t flags, uint32_t out_handle,
 
         los_handle_t k_handle = LOS_HANDLE_INVALID;
 
-        auto err = file_open(k_path, (enum los_fs_rights)flags, &k_handle);
+        auto err = file_open(k_path, (enum los_fs_mode)flags, &k_handle);
 
         if (mm_copy_to_user((uintptr_t)out_handle,
                             &k_handle,
@@ -201,6 +201,36 @@ static uint32_t _file_remove(uint32_t path, [[maybe_unused]] uint32_t arg2,
         return file_remove(k_path);
 }
 
+static uint32_t _dir_create(uint32_t path, uint32_t out_handle,
+                            [[maybe_unused]] uint32_t arg3,
+                            [[maybe_unused]] uint32_t arg4,
+                            [[maybe_unused]] uint32_t arg5,
+                            [[maybe_unused]] uint32_t arg6)
+{
+        if (!(void *)path || !(void *)out_handle)
+                return LOS_FS_ERR_INVALID_ARG;
+
+        char *k_path = mm_strdup_from_user(path, 0);
+        if (!k_path)
+                return LOS_FS_ERR_GENERIC;
+
+        defer
+        {
+                free(k_path);
+        };
+
+        los_handle_t k_handle = LOS_HANDLE_INVALID;
+
+        auto err = dir_create(k_path, &k_handle);
+
+        if (mm_copy_to_user((uintptr_t)out_handle,
+                            &k_handle,
+                            sizeof(k_handle)) != sizeof(k_handle))
+                return LOS_FS_ERR_GENERIC;
+
+        return err;
+}
+
 static uint32_t _dir_open(uint32_t path, uint32_t flags, uint32_t out_handle,
                           [[maybe_unused]] uint32_t arg4,
                           [[maybe_unused]] uint32_t arg5,
@@ -220,7 +250,7 @@ static uint32_t _dir_open(uint32_t path, uint32_t flags, uint32_t out_handle,
 
         los_handle_t k_handle = LOS_HANDLE_INVALID;
 
-        auto err = dir_open(k_path, (enum los_fs_rights)flags, &k_handle);
+        auto err = dir_open(k_path, (enum los_fs_mode)flags, &k_handle);
 
         if (mm_copy_to_user((uintptr_t)out_handle,
                             &k_handle,
@@ -455,6 +485,7 @@ static uint32_t (*syscall_funcs[])(uint32_t arg1, uint32_t arg2, uint32_t arg3,
     [LOS_SYS_DIR_OPEN]     = _dir_open,
     [LOS_SYS_DIR_READ]     = _dir_read,
     [LOS_SYS_DIR_REMOVE]   = _dir_remove,
+    [LOS_SYS_DIR_CREATE]   = _dir_create,
 };
 
 static void interrupt_irq_128(struct interrupt_stack_frame *frame)

@@ -6,7 +6,7 @@
 static int ls(const char *dir_name)
 {
         struct los_dir *dir;
-        if (los_dir_open(dir_name, LOS_FS_RIGHT_READ, &dir))
+        if (los_dir_open(dir_name, LOS_FS_MODE_READ, &dir))
                 return 1;
 
         char hidden[101];

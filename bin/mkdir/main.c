@@ -17,10 +17,7 @@ int main(int argc, char **argv)
                 const char *path = argv[i];
 
                 struct los_dir *dir;
-                switch (los_dir_open(path,
-                                     LOS_FS_RIGHT_READ | LOS_FS_RIGHT_WRITE |
-                                         LOS_FS_RIGHT_CREATE,
-                                     &dir)) {
+                switch (los_dir_create(path, &dir)) {
                 case LOS_FS_ERR_OK:
                         los_dir_close(dir);
                         break;
@@ -44,6 +41,7 @@ int main(int argc, char **argv)
                 case LOS_FS_ERR_NO_MEMORY:
                 case LOS_FS_ERR_INVALID_ARG:
                 case LOS_FS_ERR_NOT_EMPTY:
+                case LOS_FS_ERR_INVALID_MODE:
                         printf("%s: Internal error\n", prog_name);
                         ret = 1;
                         continue;

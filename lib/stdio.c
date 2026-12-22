@@ -532,7 +532,7 @@ size_t fread(void *restrict ptr, size_t size, size_t nmemb,
         return ret / size;
 }
 
-int fputs(const char *restrict s, FILE *restrict stream)
+int fputs(const char *restrict s, struct _FILE *restrict stream)
 {
         if (!stream || !stream->sink)
                 return EOF;
@@ -623,20 +623,21 @@ int printf(const char *restrict format, ...)
         return cnt;
 }
 
-enum los_fs_err los_fopen(const char *restrict filename,
-                          enum los_fs_rights rights, struct _FILE **ret)
+static enum los_fs_err los_fopen_internal(const char *restrict filename,
+                                          enum los_fs_mode mode,
+                                          struct _FILE **ret)
 {
         if (!filename || !ret)
                 return LOS_FS_ERR_INVALID_ARG;
 
         los_handle_t h;
         if (__is_defined(__is_libc)) {
-                auto err = c_fopen(filename, rights, &h);
+                auto err = c_fopen(filename, mode, &h);
                 if (err)
                         return err;
         }
         if (__is_defined(__is_libk)) {
-                auto err = k_fopen(filename, rights, &h);
+                auto err = k_fopen(filename, mode, &h);
                 if (err)
                         return err;
         }
@@ -660,21 +661,44 @@ enum los_fs_err los_fopen(const char *restrict filename,
         return LOS_FS_ERR_OK;
 }
 
+enum los_fs_err los_fopen(const char *restrict filename,
+                          const char *restrict mode, struct _FILE **ret)
+{
+        enum los_fs_mode los_mode = 0;
+        if (!strcmp(mode, "r") || !strcmp(mode, "rb"))
+                los_mode = LOS_FS_MODE_READ;
+        else if (!strcmp(mode, "w") || !strcmp(mode, "wb"))
+                los_mode = LOS_FS_MODE_WRITE | LOS_FS_MODE_TRUNC_OR_CREATE;
+        else if (!strcmp(mode, "wx") || !strcmp(mode, "wbx"))
+                los_mode = LOS_FS_MODE_WRITE | LOS_FS_MODE_MUST_CREATE;
+        else if (!strcmp(mode, "a") || !strcmp(mode, "ab"))
+                los_mode = LOS_FS_MODE_APPEND | LOS_FS_MODE_CAN_CREATE;
+        else if (!strcmp(mode, "r+") || !strcmp(mode, "r+b") ||
+                 !strcmp(mode, "rb+"))
+                los_mode = LOS_FS_MODE_READ | LOS_FS_MODE_WRITE;
+        else if (!strcmp(mode, "w+") || !strcmp(mode, "w+b") ||
+                 !strcmp(mode, "wb+"))
+                los_mode = LOS_FS_MODE_READ | LOS_FS_MODE_WRITE |
+                           LOS_FS_MODE_TRUNC_OR_CREATE;
+        else if (!strcmp(mode, "w+x") || !strcmp(mode, "w+bx") ||
+                 !strcmp(mode, "wb+x"))
+                los_mode = LOS_FS_MODE_READ | LOS_FS_MODE_WRITE |
+                           LOS_FS_MODE_MUST_CREATE;
+        else if (!strcmp(mode, "a+") || !strcmp(mode, "a+b") ||
+                 !strcmp(mode, "ab+"))
+                los_mode = LOS_FS_MODE_READ | LOS_FS_MODE_APPEND |
+                           LOS_FS_MODE_MUST_CREATE;
+
+        return los_fopen_internal(filename, los_mode, ret);
+}
+
 struct _FILE *fopen(const char *restrict filename, const char *restrict mode)
 {
         if (!mode)
                 return nullptr;
 
-        enum los_fs_rights rights = 0;
-        for (size_t i = 0; mode[i]; ++i) {
-                if (mode[i] == 'r')
-                        rights |= LOS_FS_RIGHT_READ;
-                if (mode[i] == 'w')
-                        rights |= LOS_FS_RIGHT_WRITE | LOS_FS_RIGHT_CREATE;
-        }
-
-        FILE *fp;
-        if (los_fopen(filename, rights, &fp))
+        struct _FILE *fp;
+        if (los_fopen(filename, mode, &fp))
                 return nullptr;
 
         return fp;
@@ -719,6 +743,34 @@ enum los_fs_err los_file_remove(const char *restrict path)
                 return k_file_remove(path);
 }
 
+enum los_fs_err los_dir_create(const char *restrict path, struct los_dir **dir)
+{
+        if (!path || !dir)
+                return LOS_FS_ERR_INVALID_ARG;
+
+        los_handle_t h;
+        enum los_fs_err err;
+        if (__is_defined(__is_libc))
+                err = c_dir_create(path, &h);
+        if (__is_defined(__is_libk))
+                err = k_dir_create(path, &h);
+
+        if (err)
+                return err;
+
+        if (h == LOS_HANDLE_INVALID)
+                return LOS_FS_ERR_GENERIC;
+
+        *dir = malloc(sizeof(**dir));
+        if (!*dir) {
+                los_dir_remove(path);
+                los_handle_close(h);
+                return LOS_FS_ERR_NO_MEMORY;
+        }
+        (*dir)->handle = h;
+        return LOS_FS_ERR_OK;
+}
+
 enum los_fs_err los_dir_remove(const char *restrict path)
 {
         if (!path)
@@ -729,20 +781,20 @@ enum los_fs_err los_dir_remove(const char *restrict path)
                 return k_dir_remove(path);
 }
 
-enum los_fs_err los_dir_open(const char *restrict path,
-                             enum los_fs_rights rights, struct los_dir **dir)
+enum los_fs_err los_dir_open(const char *restrict path, enum los_fs_mode mode,
+                             struct los_dir **dir)
 {
         if (!path || !dir)
                 return LOS_FS_ERR_INVALID_ARG;
 
         los_handle_t h;
         if (__is_defined(__is_libc)) {
-                auto err = c_dir_open(path, rights, &h);
+                auto err = c_dir_open(path, mode, &h);
                 if (err)
                         return err;
         }
         if (__is_defined(__is_libk)) {
-                auto err = k_dir_open(path, rights, &h);
+                auto err = k_dir_open(path, mode, &h);
                 if (err)
                         return err;
         }

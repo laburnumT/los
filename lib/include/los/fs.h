@@ -4,7 +4,7 @@
 #include <_helper.h>
 #include <stddef.h>
 #include <stdint.h>
-#include <types/file.h>
+#include <stdio.h>
 
 struct los_dir;
 
@@ -19,6 +19,7 @@ enum los_fs_err : size_t {
         LOS_FS_ERR_ALREADY_EXISTS,
         LOS_FS_ERR_NOT_SUPPORTED,
         LOS_FS_ERR_NOT_EMPTY,
+        LOS_FS_ERR_INVALID_MODE,
 };
 
 enum los_fs_filetype : uint8_t {
@@ -28,10 +29,14 @@ enum los_fs_filetype : uint8_t {
         LOS_FS_FT_SYM_LINK,
 };
 
-enum FLAG_ENUM los_fs_rights : uint32_t {
-        LOS_FS_RIGHT_READ   = 0x1 << 0,
-        LOS_FS_RIGHT_WRITE  = 0x1 << 1,
-        LOS_FS_RIGHT_CREATE = 0x1 << 2,
+enum FLAG_ENUM los_fs_mode : uint32_t {
+        LOS_FS_MODE_READ            = 0x1 << 0,
+        LOS_FS_MODE_WRITE           = 0x1 << 1,
+        LOS_FS_MODE_TRUNC           = 0x1 << 2,
+        LOS_FS_MODE_MUST_CREATE     = 0x1 << 3,
+        LOS_FS_MODE_APPEND          = 0x1 << 4,
+        LOS_FS_MODE_TRUNC_OR_CREATE = 0x1 << 5,
+        LOS_FS_MODE_CAN_CREATE      = 0x1 << 6,
 };
 
 struct los_dir_entry {
@@ -40,7 +45,7 @@ struct los_dir_entry {
 };
 
 enum los_fs_err los_fopen(const char *restrict filename,
-                          enum los_fs_rights rights, FILE **fp);
+                          const char *restrict mode, FILE **fp);
 enum los_fs_err los_file_remove(const char *restrict path);
 enum los_fs_err los_fclose(FILE *stream);
 enum los_fs_err los_fread(void *restrict ptr, size_t size,
@@ -48,8 +53,9 @@ enum los_fs_err los_fread(void *restrict ptr, size_t size,
 enum los_fs_err los_fwrite(const void *restrict ptr, size_t size,
                            FILE *restrict stream, size_t *bytes_written);
 
-enum los_fs_err los_dir_open(const char *path, enum los_fs_rights rights,
+enum los_fs_err los_dir_open(const char *path, enum los_fs_mode mode,
                              struct los_dir **dir);
+enum los_fs_err los_dir_create(const char *restrict path, struct los_dir **dir);
 enum los_fs_err los_dir_remove(const char *restrict path);
 enum los_fs_err los_dir_close(struct los_dir *dir);
 enum los_fs_err los_dir_read(struct los_dir *dir, struct los_dir_entry *entry,

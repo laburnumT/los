@@ -17,7 +17,7 @@ int main(int argc, char **argv)
                 const char *path = argv[i];
 
                 FILE *fp = nullptr;
-                switch (los_fopen(path, LOS_FS_RIGHT_READ, &fp)) {
+                switch (los_fopen(path, "r", &fp)) {
                 case LOS_FS_ERR_OK:
                         break;
                 case LOS_FS_ERR_TYPE:

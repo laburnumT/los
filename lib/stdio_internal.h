@@ -21,25 +21,29 @@ struct los_dir {
         los_handle_t handle;
 };
 
-enum los_fs_err k_fopen(const char *restrict filename,
-                        enum los_fs_rights rights, los_handle_t *out_handle);
+enum los_fs_err k_fopen(const char *restrict filename, enum los_fs_mode mode,
+                        los_handle_t *out_handle);
 enum los_fs_err k_file_remove(const char *restrict path);
 enum los_fs_err k_fread(void *restrict ptr, size_t size, los_handle_t handle,
                         size_t *bytes_read);
 enum los_fs_err k_fwrite(const void *restrict ptr, size_t size,
                          los_handle_t handle, size_t *bytes_read);
-enum los_fs_err k_dir_open(const char *restrict path, enum los_fs_rights rights,
+enum los_fs_err k_dir_create(const char *restrict path,
+                             los_handle_t *out_handle);
+enum los_fs_err k_dir_open(const char *restrict path, enum los_fs_mode mode,
                            los_handle_t *out_handle);
 enum los_fs_err k_dir_remove(const char *restrict path);
 enum los_fs_err k_dir_read(los_handle_t handle, struct los_dir_entry *entry);
-enum los_fs_err c_fopen(const char *restrict filename,
-                        enum los_fs_rights rights, los_handle_t *out_handle);
+enum los_fs_err c_fopen(const char *restrict filename, enum los_fs_mode mode,
+                        los_handle_t *out_handle);
 enum los_fs_err c_file_remove(const char *restrict path);
 enum los_fs_err c_fread(void *restrict ptr, size_t size, los_handle_t handle,
                         size_t *bytes_read);
 enum los_fs_err c_fwrite(const void *restrict ptr, size_t size,
                          los_handle_t handle, size_t *bytes_read);
-enum los_fs_err c_dir_open(const char *restrict path, enum los_fs_rights rights,
+enum los_fs_err c_dir_create(const char *restrict path,
+                             los_handle_t *out_handle);
+enum los_fs_err c_dir_open(const char *restrict path, enum los_fs_mode mode,
                            los_handle_t *out_handle);
 enum los_fs_err c_dir_remove(const char *restrict path);
 enum los_fs_err c_dir_read(los_handle_t handle, struct los_dir_entry *entry,

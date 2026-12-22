@@ -7,21 +7,16 @@
 
 #include <los/fs.h>
 
-inline static enum los_fs_rights sanitise_rights(enum los_fs_rights rights)
+inline static enum los_fs_mode sanitise_mode(enum los_fs_mode mode)
 {
-        return rights &
-               (LOS_FS_RIGHT_READ | LOS_FS_RIGHT_WRITE | LOS_FS_RIGHT_CREATE);
-}
-
-inline static enum vfs_node_permissions
-rights_to_perms(enum los_fs_rights rights)
-{
-        enum vfs_node_permissions perms = 0;
-        if (rights & LOS_FS_RIGHT_READ)
-                perms |= VFS_NODE_PERM_R;
-        if (rights & LOS_FS_RIGHT_WRITE)
-                perms |= VFS_NODE_PERM_W;
-        return perms;
+        mode &= (LOS_FS_MODE_READ | LOS_FS_MODE_WRITE | LOS_FS_MODE_TRUNC |
+                 LOS_FS_MODE_MUST_CREATE | LOS_FS_MODE_APPEND |
+                 LOS_FS_MODE_TRUNC_OR_CREATE | LOS_FS_MODE_CAN_CREATE);
+        if ((mode & LOS_FS_MODE_WRITE) && (mode & LOS_FS_MODE_APPEND))
+                return 0;
+        if ((mode & LOS_FS_MODE_WRITE) && (mode & LOS_FS_MODE_APPEND))
+                return 0;
+        return mode;
 }
 
 inline static enum los_fs_filetype convert_filetype(enum vfs_filetype type)

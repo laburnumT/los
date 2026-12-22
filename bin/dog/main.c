@@ -16,10 +16,7 @@ int main(int argc, char **argv)
 
         FILE *fp         = nullptr;
         const char *path = argv[1];
-        switch (los_fopen(path,
-                          LOS_FS_RIGHT_READ | LOS_FS_RIGHT_WRITE |
-                              LOS_FS_RIGHT_CREATE,
-                          &fp)) {
+        switch (los_fopen(path, "w", &fp)) {
         case LOS_FS_ERR_OK:
                 break;
         case LOS_FS_ERR_TYPE:
@@ -31,6 +28,7 @@ int main(int argc, char **argv)
         case LOS_FS_ERR_NOT_FOUND:
                 printf("%s: %s: Not a file or directory\n", prog_name, path);
                 return 1;
+        case LOS_FS_ERR_INVALID_MODE:
         case LOS_FS_ERR_GENERIC:
         case LOS_FS_ERR_NO_MEMORY:
         case LOS_FS_ERR_INVALID_ARG:
@@ -59,6 +57,7 @@ int main(int argc, char **argv)
         case LOS_FS_ERR_ALREADY_EXISTS:
         case LOS_FS_ERR_NOT_SUPPORTED:
         case LOS_FS_ERR_NOT_EMPTY:
+        case LOS_FS_ERR_INVALID_MODE:
                 printf("%s: Internal error\n", prog_name);
                 return 1;
         }

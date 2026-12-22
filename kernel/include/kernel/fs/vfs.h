@@ -106,6 +106,7 @@ struct vfs_file {
         struct vfs_node *node;
         uint64_t offset;
         atomic_size_t ref_cnt;
+        uint8_t append;
 };
 
 struct vfs_dir {
@@ -117,9 +118,11 @@ struct vfs_dir {
 enum vfs_err vfs_mount(enum vfs_filesystem fs_type, struct vfs_dev_iface *iface,
                        struct vfs_mount **ret);
 enum vfs_err vfs_unmount(struct vfs_mount *mnt);
+enum vfs_err vfs_file_create(struct vfs_node *root, const char *path,
+                             enum vfs_node_permissions perm, uint8_t append,
+                             struct vfs_file **ret);
 enum vfs_err vfs_file_open(struct vfs_node *root, const char *path,
-                           enum vfs_node_permissions perms, uint8_t can_create,
-                           struct vfs_file **ret);
+                           uint8_t append, struct vfs_file **ret);
 enum vfs_err vfs_remove(struct vfs_node *root, const char *path,
                         uint8_t rm_dir);
 enum vfs_err vfs_file_close(struct vfs_file *file);
@@ -131,10 +134,12 @@ enum vfs_err vfs_file_write(struct vfs_file *file, const void *buffer,
 enum vfs_err vfs_lookup(struct vfs_node *root, const char *path,
                         struct vfs_node **ret);
 enum vfs_err vfs_dir_open(struct vfs_node *root, const char *path,
-                          enum vfs_node_permissions perms, uint8_t can_create,
                           struct vfs_dir **ret);
 enum vfs_err vfs_dir_close(struct vfs_dir *dir);
 enum vfs_err vfs_dir_read(struct vfs_dir *dir, struct vfs_dir_entry **ret);
+enum vfs_err vfs_dir_create(struct vfs_node *root, const char *path,
+                            enum vfs_node_permissions perm,
+                            struct vfs_dir **ret);
 void vfs_dir_entry_free(struct vfs_dir_entry *entry);
 
 enum vfs_err vfs_iface_read_bytes(struct vfs_dev_iface *iface, uint64_t offset,

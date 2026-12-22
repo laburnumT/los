@@ -25,7 +25,7 @@ enum los_fs_err file_read(los_handle_t handle, void *buff, size_t count,
         auto err              = handle_get(current->handle_table,
                               handle,
                               LOS_HANDLE_TYPE_FILE,
-                              LOS_FS_RIGHT_READ,
+                              VFS_NODE_PERM_R,
                               (void **)&file);
         if (err)
                 return LOS_FS_ERR_GENERIC;
@@ -53,7 +53,7 @@ enum los_fs_err file_write(los_handle_t handle, const void *buff, size_t count,
         auto err              = handle_get(current->handle_table,
                               handle,
                               LOS_HANDLE_TYPE_FILE,
-                              LOS_FS_RIGHT_WRITE,
+                              VFS_NODE_PERM_W,
                               (void **)&file);
         if (err)
                 return LOS_FS_ERR_GENERIC;
@@ -67,34 +67,78 @@ enum los_fs_err file_write(los_handle_t handle, const void *buff, size_t count,
         return LOS_FS_ERR_OK;
 }
 
-enum los_fs_err file_open(const char *path, enum los_fs_rights rights,
+enum los_fs_err file_open(const char *path, enum los_fs_mode mode,
                           los_handle_t *handle)
 {
         if (!path || !handle)
                 return LOS_FS_ERR_INVALID_ARG;
 
-        if (rights != sanitise_rights(rights))
-                return LOS_FS_ERR_RIGHTS;
-        auto perms = rights_to_perms(rights);
+        if (mode != sanitise_mode(mode))
+                return LOS_FS_ERR_INVALID_MODE;
 
         auto current = sched_get_current();
-        if (!current || !current->handle_table)
+        if (!current || !current->handle_table || !current->cwd)
                 return LOS_FS_ERR_GENERIC;
 
+        enum vfs_node_permissions perms =
+            (VFS_NODE_PERM_R | VFS_NODE_PERM_W) & current->cwd->permissions;
+
+        uint8_t was_created   = 0;
         struct vfs_file *file = nullptr;
-        auto err              = vfs_file_open(
-            current->cwd, path, perms, !!(rights & LOS_FS_RIGHT_CREATE), &file);
-        if (err)
-                return convert_error(err);
+        if ((mode & LOS_FS_MODE_MUST_CREATE) ||
+            (mode & LOS_FS_MODE_CAN_CREATE)) {
+                auto err    = vfs_file_create(current->cwd,
+                                           path,
+                                           perms,
+                                           !!(mode & LOS_FS_MODE_APPEND),
+                                           &file);
+                was_created = 1;
+                if (err) {
+                        if (err == VFS_ERR_ALREADY_EXISTS &&
+                            (mode & LOS_FS_MODE_CAN_CREATE)) {
+                                auto err =
+                                    vfs_file_open(current->cwd,
+                                                  path,
+                                                  !!(mode & LOS_FS_MODE_APPEND),
+                                                  &file);
+                                was_created = 0;
+                                if (err)
+                                        return convert_error(err);
+                        } else {
+                                return convert_error(err);
+                        }
+                }
+        } else if (mode & LOS_FS_MODE_TRUNC_OR_CREATE) {
+                auto err = vfs_remove(current->cwd, path, 0);
+                if (err && err != VFS_ERR_NOT_FOUND)
+                        return convert_error(err);
+                err         = vfs_file_create(current->cwd,
+                                      path,
+                                      perms,
+                                      !!(mode & LOS_FS_MODE_APPEND),
+                                      &file);
+                was_created = 1;
+                if (err)
+                        return convert_error(err);
+        } else {
+                auto err = vfs_file_open(
+                    current->cwd, path, !!(mode & LOS_FS_MODE_APPEND), &file);
+                if (err)
+                        return convert_error(err);
+        }
 
         if ((file->node->permissions & perms) != perms) {
+                if (was_created)
+                        vfs_remove(current->cwd, path, 0);
                 vfs_file_close(file);
                 return LOS_FS_ERR_RIGHTS;
         }
 
         los_handle_t h = handle_create(
-            current->handle_table, LOS_HANDLE_TYPE_FILE, rights, file);
+            current->handle_table, LOS_HANDLE_TYPE_FILE, perms, file);
         if (h == LOS_HANDLE_INVALID) {
+                if (was_created)
+                        vfs_remove(current->cwd, path, 0);
                 vfs_file_close(file);
                 return LOS_FS_ERR_GENERIC;
         }

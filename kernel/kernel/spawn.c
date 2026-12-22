@@ -17,7 +17,7 @@ enum los_spawn_err spawn_process(const char *path, size_t argc,
         auto current = sched_get_current();
 
         struct vfs_file *fp;
-        switch (vfs_file_open(current->cwd, path, VFS_NODE_PERM_R, 0, &fp)) {
+        switch (vfs_file_open(current->cwd, path, 0, &fp)) {
         case VFS_ERR_OK:
                 break;
         case VFS_ERR_NOT_FOUND:

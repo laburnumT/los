@@ -31,17 +31,15 @@ __attribute__((weak)) int c_getchar(void)
 }
 
 __attribute__((weak)) enum los_fs_err c_fopen(const char *restrict filename,
-                                              enum los_fs_rights rights,
+                                              enum los_fs_mode mode,
                                               los_handle_t *out_handle)
 {
         enum los_fs_err err;
-        __asm__("int 0x80\n"
-                : "=a"(err)
-                : "a"(LOS_SYS_FILE_OPEN),
-                  "b"(filename),
-                  "c"(rights),
-                  "d"(out_handle)
-                : "memory");
+        __asm__(
+            "int 0x80\n"
+            : "=a"(err)
+            : "a"(LOS_SYS_FILE_OPEN), "b"(filename), "c"(mode), "d"(out_handle)
+            : "memory");
         return err;
 }
 
@@ -88,13 +86,24 @@ __attribute__((weak)) enum los_fs_err c_fwrite(const void *restrict ptr,
 }
 
 __attribute__((weak)) enum los_fs_err c_dir_open(const char *restrict path,
-                                                 enum los_fs_rights rights,
+                                                 enum los_fs_mode mode,
                                                  los_handle_t *out_handle)
 {
         enum los_fs_err err;
         __asm__("int 0x80\n"
                 : "=a"(err)
-                : "a"(LOS_SYS_DIR_OPEN), "b"(path), "c"(rights), "d"(out_handle)
+                : "a"(LOS_SYS_DIR_OPEN), "b"(path), "c"(mode), "d"(out_handle)
+                : "memory");
+        return err;
+}
+
+__attribute__((weak)) enum los_fs_err c_dir_create(const char *restrict path,
+                                                   los_handle_t *out_handle)
+{
+        enum los_fs_err err;
+        __asm__("int 0x80\n"
+                : "=a"(err)
+                : "a"(LOS_SYS_DIR_CREATE), "b"(path), "c"(out_handle)
                 : "memory");
         return err;
 }
