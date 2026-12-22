@@ -10,6 +10,7 @@
 #include <kernel/handle.h>
 
 #include <los/handle.h>
+#include <los/spawn.h>
 
 struct los_process {
         size_t pid;
@@ -39,7 +40,9 @@ struct los_process *
 sched_create_process(const char *name, size_t argc, const char **argv,
                      struct libelf_state *state, size_t user_stack_size,
                      uint8_t can_preempt, struct vfs_node *cwd,
-                     size_t handle_cnt, const los_handle_t *parent_handles);
+                     size_t handle_cnt,
+                     const struct los_spawn_handle *parent_handles,
+                     los_handle_t stdio_in, los_handle_t stdio_out);
 void sched_add_process(struct los_process *process);
 void sched_remove_process(int status);
 void schedule(void);
@@ -47,7 +50,8 @@ void schedule(void);
 void sched_arch_init_idle(struct los_process *idle);
 void sched_arch_init_process(struct los_process *process,
                              size_t user_stack_size, size_t argc,
-                             const char **argv);
+                             const char **argv, los_handle_t stdio_in,
+                             los_handle_t stdio_out);
 void sched_arch_switch_context(struct los_process *pcurrent);
 void sched_arch_free_process(struct los_process *process);
 

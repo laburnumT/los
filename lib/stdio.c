@@ -14,10 +14,12 @@
 #include "stdio_internal.h"
 
 struct _FILE *stdin = &(struct _FILE){
+    .handle = LOS_HANDLE_INVALID,
     .source = vga_source,
 };
 struct _FILE *stdout = &(struct _FILE){
-    .sink = vga_sink,
+    .handle = LOS_HANDLE_INVALID,
+    .sink   = vga_sink,
 };
 
 static size_t vga_source(struct _FILE *stream, void *buff, size_t len,
@@ -842,4 +844,24 @@ enum los_fs_err los_dir_read(struct los_dir *dir, struct los_dir_entry *entry,
                 return k_dir_read(dir->handle, entry);
         if (__is_defined(__is_libc))
                 return c_dir_read(dir->handle, entry, n);
+}
+
+los_handle_t los_file_get_handle(struct _FILE *fp)
+{
+        if (!fp)
+                return LOS_HANDLE_INVALID;
+        return fp->handle;
+}
+
+void stdio_init(los_handle_t in, los_handle_t out)
+{
+        if (in != LOS_HANDLE_INVALID) {
+                stdin->handle = in;
+                stdin->source = file_source;
+        }
+
+        if (out != LOS_HANDLE_INVALID) {
+                stdout->handle = out;
+                stdout->sink   = file_sink;
+        }
 }

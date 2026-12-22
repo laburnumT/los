@@ -44,6 +44,7 @@ target_link_libraries(
 add_library(
   libc
   handle.c
+  spawn.c
   stdio.c
   stdlib.c
   stdlib_memory.c

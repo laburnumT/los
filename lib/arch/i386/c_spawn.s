@@ -1,7 +1,7 @@
 .intel_syntax noprefix
 
-.globl los_spawn
-los_spawn:
+.globl c_los_spawn
+c_los_spawn:
     push ebp
     push ebx
     push esi
@@ -15,8 +15,8 @@ los_spawn:
     # esp + 20 = path
     # esp + 24 = argc
     # esp + 28 = argv
-    # esp + 32 = handle_cnt
-    # esp + 36 = handles
+    # esp + 32 = handles
+    # esp + 36 = stdio_red
     # esp + 40 = out_handle
 
     mov eax, 8

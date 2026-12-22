@@ -12,7 +12,9 @@
 
 enum los_spawn_err spawn_process(const char *path, size_t argc,
                                  const char **argv, size_t handle_cnt,
-                                 const los_handle_t *handles, los_handle_t *ret)
+                                 const struct los_spawn_handle *handles,
+                                 los_handle_t stdio_in, los_handle_t stdio_out,
+                                 los_handle_t *ret)
 {
         auto current = sched_get_current();
 
@@ -70,7 +72,9 @@ enum los_spawn_err spawn_process(const char *path, size_t argc,
                                                 1,
                                                 current->cwd,
                                                 handle_cnt,
-                                                handles);
+                                                handles,
+                                                stdio_in,
+                                                stdio_out);
         if (!new_process)
                 return LOS_SPAWN_ERR_PROCESS;
 

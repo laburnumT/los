@@ -12,6 +12,8 @@
 #include <kernel/sched.h>
 #include <kernel/tty.h>
 
+#include <los/handle.h>
+
 struct ram_ctx {
         unsigned char *start;
         uint64_t len;
@@ -130,7 +132,9 @@ void kernel_main(void *boot_info, unsigned int magic)
                                          1,
                                          mnt->root,
                                          0,
-                                         nullptr);
+                                         nullptr,
+                                         LOS_HANDLE_INVALID,
+                                         LOS_HANDLE_INVALID);
 
                 sched_add_process(lsh);
                 if (vfs_unmount(mnt))

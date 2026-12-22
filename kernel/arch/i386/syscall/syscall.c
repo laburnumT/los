@@ -341,7 +341,7 @@ static uint32_t _dir_read(uint32_t handle, uint32_t entry, uint32_t n,
 }
 
 static uint32_t _spawn(uint32_t path, uint32_t argc, uint32_t argv,
-                       uint32_t handle_cnt, uint32_t handles,
+                       uint32_t handles, uint32_t stdio_red,
                        uint32_t out_handle)
 {
         if (!(void *)path || !(void *)out_handle)
@@ -396,8 +396,22 @@ static uint32_t _spawn(uint32_t path, uint32_t argc, uint32_t argv,
                 free(k_argv);
         };
 
-        size_t handles_size     = (size_t)handle_cnt * sizeof(los_handle_t);
-        los_handle_t *k_handles = handles_size ? malloc(handles_size) : nullptr;
+        struct los_spawn_handles k_spawn_handles;
+        size_t handle_cnt;
+        if (!(void *)handles) {
+                handle_cnt = 0;
+        } else {
+                if (mm_copy_from_user(&k_spawn_handles,
+                                      (uintptr_t)handles,
+                                      sizeof(k_spawn_handles)) !=
+                    sizeof(k_spawn_handles))
+                        return LOS_SPAWN_ERR_GENERIC;
+                handle_cnt = k_spawn_handles.cnt;
+        }
+
+        size_t handles_size = handle_cnt * sizeof(struct los_spawn_handle);
+        struct los_spawn_handle *k_handles =
+            handles_size ? malloc(handles_size) : nullptr;
         if (handles_size && !k_handles)
                 return LOS_SPAWN_ERR_NO_MEMORY;
 
@@ -407,17 +421,32 @@ static uint32_t _spawn(uint32_t path, uint32_t argc, uint32_t argv,
         };
 
         if (handles_size &&
-            mm_copy_from_user(k_handles, (uintptr_t)handles, handles_size) !=
-                handles_size)
+            mm_copy_from_user(k_handles,
+                              (uintptr_t)k_spawn_handles.handles,
+                              handles_size) != handles_size)
                 return LOS_SPAWN_ERR_GENERIC;
+
+        struct los_spawn_stdio_red_handle k_stdio_red;
+        if (!(void *)stdio_red) {
+                k_stdio_red = (struct los_spawn_stdio_red_handle){
+                    .in = LOS_HANDLE_INVALID, .out = LOS_HANDLE_INVALID};
+        } else {
+                if (mm_copy_from_user(&k_stdio_red,
+                                      (uintptr_t)stdio_red,
+                                      sizeof(k_stdio_red)) !=
+                    sizeof(k_stdio_red))
+                        return LOS_SPAWN_ERR_GENERIC;
+        }
 
         los_handle_t k_out_handle = LOS_HANDLE_INVALID;
 
         auto err = spawn_process(k_path,
                                  (size_t)argc,
                                  (const char **)k_argv,
-                                 (size_t)handle_cnt,
+                                 handle_cnt,
                                  k_handles,
+                                 k_stdio_red.in,
+                                 k_stdio_red.out,
                                  &k_out_handle);
         if (err)
                 return err;

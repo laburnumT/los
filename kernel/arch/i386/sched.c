@@ -10,6 +10,8 @@
 #include <kernel/mm.h>
 #include <kernel/sched.h>
 
+#include <los/handle.h>
+
 #include "context.h"
 #include "cpu.h"
 #include "gdt.h"
@@ -81,7 +83,8 @@ static void sched_free_user_stack(struct mm_struct *space, size_t stack_size)
 
 void sched_arch_init_process(struct los_process *process,
                              size_t user_stack_size, size_t argc,
-                             const char **argv)
+                             const char **argv, los_handle_t stdio_in,
+                             los_handle_t stdio_out)
 {
         size_t kernel_stack_size     = KERNEL_STACK_SIZE;
         process->kernel_stack_bottom = k_malloc(kernel_stack_size, MM_GP_RW);
@@ -127,6 +130,17 @@ void sched_arch_init_process(struct los_process *process,
         user_stack_top -= sizeof(argc);
         mm_memcpy(
             process->state->address_space, user_stack_top, &argc, sizeof(argc));
+
+        user_stack_top -= sizeof(stdio_out);
+        mm_memcpy(process->state->address_space,
+                  user_stack_top,
+                  &stdio_out,
+                  sizeof(stdio_out));
+        user_stack_top -= sizeof(stdio_in);
+        mm_memcpy(process->state->address_space,
+                  user_stack_top,
+                  &stdio_in,
+                  sizeof(stdio_in));
 
         *frame        = (typeof(*frame)){};
         frame->ds     = offsetof(struct gdt, user_mode_data) | 3;

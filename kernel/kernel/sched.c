@@ -10,7 +10,9 @@
 #include <kernel/handle.h>
 #include <kernel/sched.h>
 
+#include <los/fs.h>
 #include <los/handle.h>
+#include <los/spawn.h>
 
 static struct los_process **pqueue  = nullptr;
 static struct los_process **pdead   = nullptr;
@@ -68,7 +70,9 @@ struct los_process *
 sched_create_process(const char *name, size_t argc, const char **argv,
                      struct libelf_state *state, size_t user_stack_size,
                      uint8_t can_preempt, struct vfs_node *cwd,
-                     size_t handle_cnt, const los_handle_t *parent_handles)
+                     size_t handle_cnt,
+                     const struct los_spawn_handle *parent_handles,
+                     los_handle_t stdio_in, los_handle_t stdio_out)
 {
         static size_t pid_cnt           = 1;
         struct los_process *new_process = malloc(sizeof(*new_process));
@@ -96,17 +100,19 @@ sched_create_process(const char *name, size_t argc, const char **argv,
         auto parent = sched_get_current();
         if (handle_cnt) {
                 if (!parent_handles || !parent || !parent->handle_table) {
-                        free(ht);
+                        handle_table_free(ht);
                         free(new_process->name);
                         free(new_process);
                         vfs_node_unref(cwd);
                         return nullptr;
                 }
                 for (size_t i = 0; i < handle_cnt; ++i) {
-                        auto err = handle_inherit(
-                            ht, parent->handle_table, parent_handles[i], 0);
+                        auto err = handle_inherit(ht,
+                                                  parent->handle_table,
+                                                  parent_handles[i].handle,
+                                                  parent_handles[i].rights);
                         if (err) {
-                                free(ht);
+                                handle_table_free(ht);
                                 free(new_process->name);
                                 free(new_process);
                                 vfs_node_unref(cwd);
@@ -114,9 +120,33 @@ sched_create_process(const char *name, size_t argc, const char **argv,
                         }
                 }
         }
+        if (stdio_in != LOS_HANDLE_INVALID) {
+                auto err = handle_inherit(
+                    ht, parent->handle_table, stdio_in, LOS_FS_MODE_READ);
+                if (err) {
+                        handle_table_free(ht);
+                        free(new_process->name);
+                        free(new_process);
+                        vfs_node_unref(cwd);
+                        return nullptr;
+                }
+        }
+        if (stdio_out != LOS_HANDLE_INVALID) {
+                auto err = handle_inherit(
+                    ht, parent->handle_table, stdio_out, LOS_FS_MODE_WRITE);
+                if (err) {
+                        handle_table_free(ht);
+                        free(new_process->name);
+                        free(new_process);
+                        vfs_node_unref(cwd);
+                        return nullptr;
+                }
+        }
+
         new_process->handle_table = ht;
 
-        sched_arch_init_process(new_process, user_stack_size, argc, argv);
+        sched_arch_init_process(
+            new_process, user_stack_size, argc, argv, stdio_in, stdio_out);
 
         return new_process;
 }

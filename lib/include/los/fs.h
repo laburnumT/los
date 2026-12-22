@@ -6,6 +6,8 @@
 #include <stdint.h>
 #include <stdio.h>
 
+#include <los/handle.h>
+
 struct los_dir;
 
 enum los_fs_err : size_t {
@@ -60,5 +62,7 @@ enum los_fs_err los_dir_remove(const char *restrict path);
 enum los_fs_err los_dir_close(struct los_dir *dir);
 enum los_fs_err los_dir_read(struct los_dir *dir, struct los_dir_entry *entry,
                              size_t n);
+
+los_handle_t los_file_get_handle(FILE *fp);
 
 #endif

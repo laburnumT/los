@@ -8,6 +8,13 @@ _start:
 	mov ebx, [esp + 4]
 	push ebx
 	push eax
+	call stdio_init
+	add esp, 16
+
+	mov eax, [esp]
+	mov ebx, [esp + 4]
+	push ebx
+	push eax
 
 	call main
 
