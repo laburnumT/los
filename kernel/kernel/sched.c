@@ -203,11 +203,18 @@ void schedule(void)
                 return;
         if (pcurrent && !pcurrent->can_preempt)
                 return;
-        auto process = los_queue_pop(pqueue);
-        if (process->status == LOS_P_DEAD) {
+        struct los_process *process = pidle;
+        for (; los_queue_size(pqueue);) {
+                process = los_queue_pop(pqueue);
+                if (process->status != LOS_P_DEAD)
+                        break;
                 sched_proc_unref(process);
-                return;
+                process = pidle;
         }
+
+        if (process == pidle && pcurrent)
+                return;
+
         if (pcurrent && pcurrent != pidle)
                 pqueue = los_queue_push(pqueue, pcurrent);
 
