@@ -121,12 +121,14 @@ sched_create_process(const char *name, size_t argc, const char **argv,
                         }
                 }
         }
+        los_handle_t c_stdio_in  = LOS_HANDLE_INVALID;
+        los_handle_t c_stdio_out = LOS_HANDLE_INVALID;
         if (stdio_in != LOS_HANDLE_INVALID) {
                 auto err = handle_inherit(ht,
                                           parent->handle_table,
                                           stdio_in,
                                           LOS_FS_MODE_READ,
-                                          nullptr);
+                                          &c_stdio_in);
                 if (err) {
                         handle_table_free(ht);
                         free(new_process->name);
@@ -140,7 +142,7 @@ sched_create_process(const char *name, size_t argc, const char **argv,
                                           parent->handle_table,
                                           stdio_out,
                                           LOS_FS_MODE_WRITE,
-                                          nullptr);
+                                          &c_stdio_out);
                 if (err) {
                         handle_table_free(ht);
                         free(new_process->name);
@@ -153,7 +155,7 @@ sched_create_process(const char *name, size_t argc, const char **argv,
         new_process->handle_table = ht;
 
         sched_arch_init_process(
-            new_process, user_stack_size, argc, argv, stdio_in, stdio_out);
+            new_process, user_stack_size, argc, argv, c_stdio_in, c_stdio_out);
 
         return new_process;
 }
