@@ -180,7 +180,8 @@ enum los_handle_err handle_close(struct los_handle_table *table,
 
 enum los_handle_err handle_inherit(struct los_handle_table *child_table,
                                    const struct los_handle_table *parent_table,
-                                   los_handle_t handle, uint32_t req_rights)
+                                   los_handle_t handle, uint32_t req_rights,
+                                   los_handle_t *ret)
 {
         if (!child_table || !parent_table)
                 return LOS_HANDLE_ERR_GENERIC;
@@ -193,9 +194,12 @@ enum los_handle_err handle_inherit(struct los_handle_table *child_table,
         if ((p_handle->rights & req_rights) != req_rights)
                 return LOS_HANDLE_ERR_RIGHTS;
 
-        if (handle_create(
-                child_table, p_handle->type, req_rights, p_handle->object) ==
-            LOS_HANDLE_INVALID)
+        auto c_handle = handle_create(
+            child_table, p_handle->type, req_rights, p_handle->object);
+        if (ret)
+                *ret = c_handle;
+
+        if (c_handle == LOS_HANDLE_INVALID)
                 return LOS_HANDLE_ERR_GENERIC;
 
         return LOS_HANDLE_ERR_OK;

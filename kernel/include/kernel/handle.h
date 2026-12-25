@@ -24,7 +24,8 @@ enum los_handle_err handle_close(struct los_handle_table *table,
                                  los_handle_t handle);
 enum los_handle_err handle_inherit(struct los_handle_table *child_table,
                                    const struct los_handle_table *parent_table,
-                                   los_handle_t handle, uint32_t req_rights);
+                                   los_handle_t handle, uint32_t req_rights,
+                                   los_handle_t *ret);
 enum los_handle_err handle_get(const struct los_handle_table *table,
                                los_handle_t handle, enum los_handle_type type,
                                uint32_t rights, void **ret);

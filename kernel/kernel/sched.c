@@ -110,7 +110,8 @@ sched_create_process(const char *name, size_t argc, const char **argv,
                         auto err = handle_inherit(ht,
                                                   parent->handle_table,
                                                   parent_handles[i].handle,
-                                                  parent_handles[i].rights);
+                                                  parent_handles[i].rights,
+                                                  nullptr);
                         if (err) {
                                 handle_table_free(ht);
                                 free(new_process->name);
@@ -121,8 +122,11 @@ sched_create_process(const char *name, size_t argc, const char **argv,
                 }
         }
         if (stdio_in != LOS_HANDLE_INVALID) {
-                auto err = handle_inherit(
-                    ht, parent->handle_table, stdio_in, LOS_FS_MODE_READ);
+                auto err = handle_inherit(ht,
+                                          parent->handle_table,
+                                          stdio_in,
+                                          LOS_FS_MODE_READ,
+                                          nullptr);
                 if (err) {
                         handle_table_free(ht);
                         free(new_process->name);
@@ -132,8 +136,11 @@ sched_create_process(const char *name, size_t argc, const char **argv,
                 }
         }
         if (stdio_out != LOS_HANDLE_INVALID) {
-                auto err = handle_inherit(
-                    ht, parent->handle_table, stdio_out, LOS_FS_MODE_WRITE);
+                auto err = handle_inherit(ht,
+                                          parent->handle_table,
+                                          stdio_out,
+                                          LOS_FS_MODE_WRITE,
+                                          nullptr);
                 if (err) {
                         handle_table_free(ht);
                         free(new_process->name);
