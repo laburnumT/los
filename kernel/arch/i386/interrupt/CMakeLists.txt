@@ -17,5 +17,6 @@ target_link_libraries(
   PRIVATE
   kernel_headers
   lib_headers
+  libelfk
   ${LOS_ARCH}
 )
