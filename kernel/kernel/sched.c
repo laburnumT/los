@@ -76,80 +76,73 @@ sched_create_process(const char *name, size_t argc, const char **argv,
 {
         static size_t pid_cnt           = 1;
         struct los_process *new_process = malloc(sizeof(*new_process));
-        *new_process                    = (struct los_process){0};
-        new_process->pid                = pid_cnt++;
-        new_process->name               = strdup(name);
-        new_process->can_preempt        = can_preempt;
-        new_process->state              = malloc(sizeof(*new_process->state));
-        *new_process->state             = *state;
-        new_process->status             = LOS_P_NEW;
-        atomic_init(&new_process->ref_cnt, 1);
+        if (!new_process)
+                return nullptr;
 
-        if (cwd)
-                vfs_node_ref(cwd);
-        new_process->cwd = cwd;
-
-        auto ht = handle_table_create();
-        if (!ht) {
-                free(new_process->name);
+        *new_process             = (struct los_process){};
+        new_process->pid         = pid_cnt++;
+        new_process->can_preempt = can_preempt;
+        new_process->name        = strdup(name);
+        if (!new_process->name) {
                 free(new_process);
-                vfs_node_unref(cwd);
                 return nullptr;
         }
 
+        new_process->state = malloc(sizeof(*new_process->state));
+        if (!new_process->state) {
+                free(new_process->name);
+                free(new_process);
+                return nullptr;
+        }
+
+        *new_process->state = *state;
+        new_process->status = LOS_P_NEW;
+        atomic_init(&new_process->ref_cnt, 1);
+
+        new_process->cwd = vfs_node_ref(cwd);
+
+        auto ht = handle_table_create();
+        if (!ht)
+                goto cleanup_new_proc;
+
         auto parent = sched_get_current();
         if (handle_cnt) {
-                if (!parent_handles || !parent || !parent->handle_table) {
-                        handle_table_free(ht);
-                        free(new_process->name);
-                        free(new_process);
-                        vfs_node_unref(cwd);
-                        return nullptr;
-                }
+                if (!parent_handles || !parent || !parent->handle_table)
+                        goto cleanup_ht;
+
                 for (size_t i = 0; i < handle_cnt; ++i) {
                         auto err = handle_inherit(ht,
                                                   parent->handle_table,
                                                   parent_handles[i].handle,
                                                   parent_handles[i].rights,
                                                   nullptr);
-                        if (err) {
-                                handle_table_free(ht);
-                                free(new_process->name);
-                                free(new_process);
-                                vfs_node_unref(cwd);
-                                return nullptr;
-                        }
+                        if (err)
+                                goto cleanup_ht;
                 }
         }
         los_handle_t c_stdio_in  = LOS_HANDLE_INVALID;
         los_handle_t c_stdio_out = LOS_HANDLE_INVALID;
         if (stdio_in != LOS_HANDLE_INVALID) {
+                if (!parent || !parent->handle_table)
+                        goto cleanup_ht;
                 auto err = handle_inherit(ht,
                                           parent->handle_table,
                                           stdio_in,
                                           LOS_FS_MODE_READ,
                                           &c_stdio_in);
-                if (err) {
-                        handle_table_free(ht);
-                        free(new_process->name);
-                        free(new_process);
-                        vfs_node_unref(cwd);
-                        return nullptr;
-                }
+                if (err)
+                        goto cleanup_ht;
         }
         if (stdio_out != LOS_HANDLE_INVALID) {
+                if (!parent || !parent->handle_table)
+                        goto cleanup_ht;
                 auto err = handle_inherit(ht,
                                           parent->handle_table,
                                           stdio_out,
                                           LOS_FS_MODE_WRITE,
                                           &c_stdio_out);
-                if (err) {
-                        handle_table_free(ht);
-                        free(new_process->name);
-                        free(new_process);
-                        vfs_node_unref(cwd);
-                        return nullptr;
-                }
+                if (err)
+                        goto cleanup_ht;
         }
 
         new_process->handle_table = ht;
@@ -158,6 +151,15 @@ sched_create_process(const char *name, size_t argc, const char **argv,
             new_process, user_stack_size, argc, argv, c_stdio_in, c_stdio_out);
 
         return new_process;
+
+cleanup_ht:
+        handle_table_free(ht);
+cleanup_new_proc:
+        vfs_node_unref(new_process->cwd);
+        free(new_process->name);
+        free(new_process->state);
+        free(new_process);
+        return nullptr;
 }
 
 void sched_add_process(struct los_process *process)
