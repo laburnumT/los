@@ -70,8 +70,10 @@ handle_query_internal(const struct los_kernel_handle *h,
                              .pid        = proc->pid,
                              .has_exited = proc->status == LOS_P_DEAD,
                 };
-                if (info->proc_info.has_exited)
+                if (info->proc_info.has_exited) {
                         info->proc_info.exit_status = proc->exit_status;
+                        info->proc_info.exit_reason = proc->exit_reason;
+                }
                 return LOS_HANDLE_ERR_OK;
         }
         return LOS_HANDLE_ERR_INVALID_HANDLE;

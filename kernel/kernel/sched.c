@@ -12,6 +12,7 @@
 
 #include <los/fs.h>
 #include <los/handle.h>
+#include <los/sched.h>
 #include <los/spawn.h>
 
 static struct los_process **pqueue  = nullptr;
@@ -179,13 +180,14 @@ static void reap_processes(void)
         }
 }
 
-void sched_remove_process(int status)
+void sched_remove_process(enum los_sched_exit_reason reason, int status)
 {
-        auto process          = pcurrent;
-        process->status       = LOS_P_DEAD;
-        pcurrent->exit_status = status;
-        pdead                 = los_queue_push(pdead, process);
-        pcurrent              = nullptr;
+        auto process         = pcurrent;
+        process->status      = LOS_P_DEAD;
+        process->exit_reason = reason;
+        process->exit_status = status;
+        pdead                = los_queue_push(pdead, process);
+        pcurrent             = nullptr;
         schedule();
 }
 

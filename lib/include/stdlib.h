@@ -3,6 +3,15 @@
 
 #include <stddef.h>
 
+enum los_exit_code : int {
+        LOS_EXIT_OK = 0,
+        LOS_EXIT_ERR,
+        LOS_EXIT_SEGFAULT,
+};
+
+#define EXIT_SUCCESS LOS_EXIT_OK
+#define EXIT_FAILURE LOS_EXIT_ERR
+
 int atoi(const char *nptr);
 long int strtol(const char *restrict nptr, char **restrict endptr, int base);
 unsigned long int strtoul(const char *restrict nptr, char **restrict endptr,

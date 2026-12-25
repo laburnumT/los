@@ -18,6 +18,7 @@
 
 #include <los/fs.h>
 #include <los/handle.h>
+#include <los/sched.h>
 #include <los/spawn.h>
 #include <los/syscall.h>
 
@@ -147,7 +148,7 @@ static uint32_t _exit(uint32_t status, [[maybe_unused]] uint32_t arg2,
                       [[maybe_unused]] uint32_t arg5,
                       [[maybe_unused]] uint32_t arg6)
 {
-        sched_remove_process((int)status);
+        sched_remove_process(LOS_SCHED_EXIT_REASON_NORMAL, (int)status);
         return 0;
 }
 

@@ -4,6 +4,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include <los/sched.h>
+
 typedef size_t los_handle_t;
 
 enum : los_handle_t { LOS_HANDLE_INVALID = 0 };
@@ -27,6 +29,7 @@ enum los_handle_err : uint32_t {
 struct los_handle_proc_info {
         size_t pid;
         uint8_t has_exited;
+        enum los_sched_exit_reason exit_reason;
         uint32_t exit_status;
 };
 

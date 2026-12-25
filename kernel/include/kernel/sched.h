@@ -10,6 +10,7 @@
 #include <kernel/handle.h>
 
 #include <los/handle.h>
+#include <los/sched.h>
 #include <los/spawn.h>
 
 struct los_process {
@@ -27,6 +28,7 @@ struct los_process {
                 LOS_P_DEAD,
         } status;
         uint8_t can_preempt;
+        enum los_sched_exit_reason exit_reason;
         uint32_t exit_status;
         struct vfs_node *cwd;
         struct los_handle_table *handle_table;
@@ -44,7 +46,7 @@ sched_create_process(const char *name, size_t argc, const char **argv,
                      const struct los_spawn_handle *parent_handles,
                      los_handle_t stdio_in, los_handle_t stdio_out);
 void sched_add_process(struct los_process *process);
-void sched_remove_process(int status);
+void sched_remove_process(enum los_sched_exit_reason reason, int status);
 void schedule(void);
 
 void sched_arch_init_idle(struct los_process *idle);
