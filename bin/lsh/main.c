@@ -148,6 +148,8 @@ static void free_command(struct lsh_command *command)
 
 static void run_command(const struct lsh_command *command)
 {
+        if (!command)
+                return;
         static const char *builtins[] = {
             [BUILTIN_ECHO]  = "echo",
             [BUILTIN_YIELD] = "yield",
