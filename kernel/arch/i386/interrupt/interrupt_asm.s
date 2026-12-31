@@ -12,8 +12,6 @@ interrupt_disable:
 
 .globl interrupt_exception_handler_wrapper
 interrupt_exception_handler_wrapper:
-	cli
-
 	pushad
 
 	xor eax, eax
@@ -31,6 +29,25 @@ interrupt_exception_handler_wrapper:
 	call interrupt_exception_handler
 	pop eax
 
+	cmp byte ptr [SCHED_DO_RESCHED], 0
+	je .no_resched
+
+	# Only preempt hardware IRQs
+	cmp dword ptr [esp + 36], 32
+	jb .no_resched
+
+	# Only preempt when returning to Ring 3
+	test dword ptr [esp + 48], 3
+	jz .no_resched
+
+	# Only preempt if the interrupted code had interrupts enabled
+	test dword ptr [esp + 52], 0x200
+	jz .no_resched
+
+	mov byte ptr [SCHED_DO_RESCHED], 0
+	call schedule
+
+.no_resched:
 	pop eax
 	mov ds, ax
 	mov es, ax

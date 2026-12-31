@@ -1,6 +1,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include <kernel/sched.h>
 #include <kernel/timer.h>
 
 #include <drivers/pic.h>
@@ -17,6 +18,8 @@ static void interrupt_irq_0(struct interrupt_stack_frame *frame)
         (void)frame;
         ++LOS_TIMER;
         pic_send_eoi(0);
+        if (!(LOS_TIMER % SCHED_TIME_SLICE))
+                SCHED_DO_RESCHED = 1;
 }
 
 void timer_sleep(size_t millis)

@@ -8,6 +8,7 @@
 
 #include <kernel/fs/vfs.h>
 #include <kernel/handle.h>
+#include <kernel/interrupt.h>
 #include <kernel/panic.h>
 #include <kernel/sched.h>
 
@@ -15,6 +16,8 @@
 #include <los/handle.h>
 #include <los/sched.h>
 #include <los/spawn.h>
+
+volatile uint8_t SCHED_DO_RESCHED = 0;
 
 static struct los_process **pqueue  = nullptr;
 static struct los_process **pdead   = nullptr;
@@ -60,10 +63,17 @@ static void proc_destroy(struct los_process *proc)
 void reap_processes(void)
 {
         for (;;) {
+                uint8_t int_enabled = interrupt_check_enabled();
+                interrupt_disable();
                 if (!los_queue_size(pdead)) {
+                        if (int_enabled)
+                                interrupt_enable();
                         break;
                 }
                 auto process = los_queue_pop(pdead);
+                if (int_enabled)
+                        interrupt_enable();
+
                 sched_proc_unref(process);
         }
 }
@@ -183,11 +193,17 @@ void sched_add_process(struct los_process *process)
         process->status = LOS_P_RUNNING;
         sched_proc_ref(process);
 
+        uint8_t int_enabled = interrupt_check_enabled();
+        interrupt_disable();
         pqueue = los_queue_push(pqueue, process);
+        if (int_enabled)
+                interrupt_enable();
 }
 
 void sched_remove_process(enum los_sched_exit_reason reason, int status)
 {
+        uint8_t int_enabled = interrupt_check_enabled();
+        interrupt_disable();
         auto process         = pcurrent;
         process->status      = LOS_P_DEAD;
         process->exit_reason = reason;
@@ -195,11 +211,22 @@ void sched_remove_process(enum los_sched_exit_reason reason, int status)
 
         pdead    = los_queue_push(pdead, process);
         pcurrent = nullptr;
+        if (int_enabled)
+                interrupt_enable();
+
         schedule();
 }
 
 void schedule(void)
 {
+        uint8_t int_enabled = interrupt_check_enabled();
+        interrupt_disable();
+        defer
+        {
+                if (int_enabled)
+                        interrupt_enable();
+        };
+
         if (!pcurrent && !los_queue_size(pqueue)) {
                 pcurrent = pidle;
                 sched_arch_switch_context(nullptr, pidle);
@@ -268,4 +295,6 @@ void sched_init(void)
         atomic_init(&reaper->ref_cnt, 1);
         sched_arch_init_kernel(reaper, reaper_func);
         sched_add_process(reaper);
+
+        SCHED_DO_RESCHED = 0;
 }

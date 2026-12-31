@@ -13,6 +13,12 @@
 #include <los/sched.h>
 #include <los/spawn.h>
 
+enum {
+        SCHED_TIME_SLICE = 50,
+};
+
+extern volatile uint8_t SCHED_DO_RESCHED;
+
 struct los_process {
         size_t pid;
         char *name;
