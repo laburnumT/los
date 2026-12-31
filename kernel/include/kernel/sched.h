@@ -29,6 +29,7 @@ struct los_process {
         } status;
         uint8_t can_preempt;
         enum los_sched_exit_reason exit_reason;
+        uint8_t is_kernel_task;
         uint32_t exit_status;
         struct vfs_node *cwd;
         struct los_handle_table *handle_table;
@@ -49,15 +50,21 @@ void sched_add_process(struct los_process *process);
 void sched_remove_process(enum los_sched_exit_reason reason, int status);
 void schedule(void);
 
-void sched_arch_init_idle(struct los_process *idle);
+void sched_arch_init_kernel(struct los_process *process, void (*func)(void));
 void sched_arch_init_process(struct los_process *process,
                              size_t user_stack_size, size_t argc,
                              const char **argv, los_handle_t stdio_in,
                              los_handle_t stdio_out);
-void sched_arch_switch_context(struct los_process *pcurrent);
+void sched_arch_switch_context(struct los_process *prev,
+                               struct los_process *next);
 void sched_arch_free_process(struct los_process *process);
 
 struct los_process *sched_proc_ref(struct los_process *proc);
 void sched_proc_unref(struct los_process *proc);
+
+void idle_func(void);
+void reaper_func(void);
+
+void reap_processes(void);
 
 #endif

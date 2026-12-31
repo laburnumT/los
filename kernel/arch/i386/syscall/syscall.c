@@ -26,7 +26,6 @@
 #include "gdt.h"
 #include "idt.h"
 #include "interrupt.h"
-#include "sched.h"
 
 static uint32_t _write_char(uint32_t c, [[maybe_unused]] uint32_t arg2,
                             [[maybe_unused]] uint32_t arg3,
@@ -531,7 +530,6 @@ static uint32_t (*syscall_funcs[])(uint32_t arg1, uint32_t arg2, uint32_t arg3,
 static void interrupt_irq_128(struct interrupt_stack_frame *frame)
 {
         interrupt_enable();
-        sched_arch_save_frame(frame);
         if (frame->eax >= sizeof(syscall_funcs) / sizeof(*syscall_funcs) ||
             !syscall_funcs[frame->eax])
                 return;

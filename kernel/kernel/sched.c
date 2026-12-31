@@ -8,6 +8,7 @@
 
 #include <kernel/fs/vfs.h>
 #include <kernel/handle.h>
+#include <kernel/panic.h>
 #include <kernel/sched.h>
 
 #include <los/fs.h>
@@ -56,6 +57,17 @@ static void proc_destroy(struct los_process *proc)
         free(proc);
 }
 
+void reap_processes(void)
+{
+        for (;;) {
+                if (!los_queue_size(pdead)) {
+                        break;
+                }
+                auto process = los_queue_pop(pdead);
+                sched_proc_unref(process);
+        }
+}
+
 void sched_proc_unref(struct los_process *proc)
 {
         if (!proc)
@@ -75,15 +87,16 @@ sched_create_process(const char *name, size_t argc, const char **argv,
                      const struct los_spawn_handle *parent_handles,
                      los_handle_t stdio_in, los_handle_t stdio_out)
 {
-        static size_t pid_cnt           = 1;
+        static size_t pid_cnt           = 2;
         struct los_process *new_process = malloc(sizeof(*new_process));
         if (!new_process)
                 return nullptr;
 
-        *new_process             = (struct los_process){};
-        new_process->pid         = pid_cnt++;
-        new_process->can_preempt = can_preempt;
-        new_process->name        = strdup(name);
+        *new_process                = (struct los_process){};
+        new_process->pid            = pid_cnt++;
+        new_process->can_preempt    = can_preempt;
+        new_process->is_kernel_task = 0;
+        new_process->name           = strdup(name);
         if (!new_process->name) {
                 free(new_process);
                 return nullptr;
@@ -169,15 +182,8 @@ void sched_add_process(struct los_process *process)
                 return;
         process->status = LOS_P_RUNNING;
         sched_proc_ref(process);
-        pqueue = los_queue_push(pqueue, process);
-}
 
-static void reap_processes(void)
-{
-        for (; los_queue_size(pdead);) {
-                auto process = los_queue_pop(pdead);
-                sched_proc_unref(process);
-        }
+        pqueue = los_queue_push(pqueue, process);
 }
 
 void sched_remove_process(enum los_sched_exit_reason reason, int status)
@@ -186,8 +192,9 @@ void sched_remove_process(enum los_sched_exit_reason reason, int status)
         process->status      = LOS_P_DEAD;
         process->exit_reason = reason;
         process->exit_status = status;
-        pdead                = los_queue_push(pdead, process);
-        pcurrent             = nullptr;
+
+        pdead    = los_queue_push(pdead, process);
+        pcurrent = nullptr;
         schedule();
 }
 
@@ -195,11 +202,9 @@ void schedule(void)
 {
         if (!pcurrent && !los_queue_size(pqueue)) {
                 pcurrent = pidle;
-                sched_arch_switch_context(pidle);
+                sched_arch_switch_context(nullptr, pidle);
+                return;
         }
-
-        if (pcurrent)
-                reap_processes();
 
         if (!los_queue_size(pqueue))
                 return;
@@ -210,32 +215,57 @@ void schedule(void)
                 process = los_queue_pop(pqueue);
                 if (process->status != LOS_P_DEAD)
                         break;
-                sched_proc_unref(process);
+                pdead   = los_queue_push(pdead, process);
                 process = pidle;
         }
 
         if (process == pidle && pcurrent)
                 return;
 
-        if (pcurrent && pcurrent != pidle)
-                pqueue = los_queue_push(pqueue, pcurrent);
+        auto prev = pcurrent;
+        if (prev && prev != pidle)
+                pqueue = los_queue_push(pqueue, prev);
 
         pcurrent = process;
 
-        sched_arch_switch_context(pcurrent);
+        sched_arch_switch_context(prev, pcurrent);
 }
 
 void sched_init(void)
 {
-        pidle              = malloc(sizeof(*pidle));
-        *pidle             = (struct los_process){0};
-        pidle->pid         = 0;
-        pidle->name        = strdup("idle");
-        pidle->can_preempt = 1;
-        pidle->state       = nullptr;
+        pidle = malloc(sizeof(*pidle));
+        if (!pidle)
+                panic();
+
+        *pidle = (struct los_process){
+            .pid            = 0,
+            .name           = strdup("idle"),
+            .can_preempt    = 1,
+            .state          = nullptr,
+            .is_kernel_task = 1,
+            .status         = LOS_P_IDLE,
+        };
+        if (!pidle->name)
+                panic();
+
         atomic_init(&pidle->ref_cnt, 1);
+        sched_arch_init_kernel(pidle, idle_func);
 
-        sched_arch_init_idle(pidle);
+        struct los_process *reaper = malloc(sizeof(*reaper));
+        if (!reaper)
+                panic();
+        *reaper = (struct los_process){
+            .pid            = 1,
+            .name           = strdup("reaper"),
+            .can_preempt    = 1,
+            .state          = nullptr,
+            .is_kernel_task = 1,
+            .status         = LOS_P_NEW,
+        };
+        if (!reaper->name)
+                panic();
 
-        pidle->status = LOS_P_IDLE;
+        atomic_init(&reaper->ref_cnt, 1);
+        sched_arch_init_kernel(reaper, reaper_func);
+        sched_add_process(reaper);
 }

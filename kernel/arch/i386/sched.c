@@ -12,38 +12,47 @@
 
 #include <los/handle.h>
 
-#include "context.h"
-#include "cpu.h"
 #include "gdt.h"
 #include "gdt/tss.h"
 #include "mm.h"
 
-void sched_arch_switch_context_helper(void *);
+void sched_arch_switch_context_helper(struct switch_context *prev_ctx,
+                                      struct switch_context *next_ctx);
 
 enum {
         KERNEL_STACK_SIZE = 0x1000,
 };
 
-void sched_arch_save_frame(struct interrupt_stack_frame *frame)
+void sched_arch_switch_context(struct los_process *prev,
+                               struct los_process *next)
 {
-        auto current = sched_get_current();
-        if (current)
-                current->context = frame;
-}
-
-void sched_arch_switch_context(struct los_process *pcurrent)
-{
-        if (pcurrent->state && pcurrent->state->address_space)
-                mm_switch_address_space(pcurrent->state->address_space);
+        if (!next->is_kernel_task && next->state && next->state->address_space)
+                mm_switch_address_space(next->state->address_space);
         else
                 mm_switch_address_space(kernel_address_space);
-        tss.esp0 = (uintptr_t)pcurrent->kernel_stack_top;
-        sched_arch_switch_context_helper(pcurrent->context);
+
+        tss.esp0 = (uintptr_t)next->kernel_stack_top;
+
+        struct sched_context *prev_ctx = prev ? prev->context : nullptr;
+        struct sched_context *next_ctx = next->context;
+
+        sched_arch_switch_context_helper(prev_ctx ? &prev_ctx->sw_con : nullptr,
+                                         &next_ctx->sw_con);
 }
 
-static void idle_func(void)
+void idle_func(void)
 {
         for (;;) {
+                interrupt_enable();
+                __asm__ volatile("hlt");
+                schedule();
+        }
+}
+
+void reaper_func(void)
+{
+        for (;;) {
+                reap_processes();
                 interrupt_enable();
                 __asm__ volatile("hlt");
                 schedule();
@@ -92,9 +101,7 @@ void sched_arch_init_process(struct los_process *process,
             (void *)((uintptr_t)(process->kernel_stack_bottom +
                                  kernel_stack_size) &
                      ~0xF);
-        struct interrupt_stack_frame *frame =
-            (struct interrupt_stack_frame *)(process->kernel_stack_top -
-                                             sizeof(*frame));
+        struct sched_context *ctx = malloc(sizeof(*ctx));
 
         uintptr_t user_stack_top = sched_alloc_user_stack(
             process->state->address_space, user_stack_size);
@@ -142,38 +149,33 @@ void sched_arch_init_process(struct los_process *process,
                   &stdio_in,
                   sizeof(stdio_in));
 
-        *frame        = (typeof(*frame)){};
-        frame->ds     = offsetof(struct gdt, user_mode_data) | 3;
-        frame->ss     = offsetof(struct gdt, user_mode_data) | 3;
-        frame->cs     = offsetof(struct gdt, user_mode_code) | 3;
-        frame->eip    = process->state->entry;
-        frame->esp    = user_stack_top;
-        frame->eflags = get_eflags() | 0x200;
+        *ctx            = (typeof(*ctx)){};
+        ctx->user_ds    = offsetof(struct gdt, user_mode_data) | 3;
+        ctx->user_cs    = offsetof(struct gdt, user_mode_code) | 3;
+        ctx->user_eip   = process->state->entry;
+        ctx->user_esp   = user_stack_top;
+        ctx->sw_con.eip = (uintptr_t)sched_arch_entry_user;
+        ctx->sw_con.esp = (uintptr_t)process->kernel_stack_top;
 
-        process->context = frame;
+        process->context = ctx;
 }
 
-void sched_arch_init_idle(struct los_process *idle)
+void sched_arch_init_kernel(struct los_process *process, void (*func)(void))
 {
-        size_t kernel_stack_size  = KERNEL_STACK_SIZE;
-        idle->kernel_stack_bottom = k_malloc(kernel_stack_size, MM_GP_RW);
-        idle->kernel_stack_top =
-            (void *)((uintptr_t)(idle->kernel_stack_bottom +
+        size_t kernel_stack_size     = KERNEL_STACK_SIZE;
+        process->kernel_stack_bottom = k_malloc(kernel_stack_size, MM_GP_RW);
+        process->kernel_stack_top =
+            (void *)((uintptr_t)(process->kernel_stack_bottom +
                                  kernel_stack_size) &
                      ~0xF);
-        struct interrupt_stack_frame *frame =
-            (struct interrupt_stack_frame *)(idle->kernel_stack_top -
-                                             sizeof(*frame));
+        struct sched_context *ctx = malloc(sizeof(*ctx));
 
-        *frame        = (typeof(*frame)){};
-        frame->ds     = offsetof(struct gdt, kernel_mode_data);
-        frame->ss     = offsetof(struct gdt, kernel_mode_data);
-        frame->cs     = offsetof(struct gdt, kernel_mode_code);
-        frame->eip    = (uintptr_t)idle_func;
-        frame->esp    = (uintptr_t)idle->kernel_stack_top;
-        frame->eflags = get_eflags() | 0x200;
+        *ctx              = (typeof(*ctx)){};
+        ctx->kernel_entry = func;
+        ctx->sw_con.eip   = (uintptr_t)sched_arch_entry_kernel;
+        ctx->sw_con.esp   = (uintptr_t)process->kernel_stack_top;
 
-        idle->context = frame;
+        process->context = ctx;
 }
 
 void sched_arch_free_process(struct los_process *process)
@@ -181,6 +183,10 @@ void sched_arch_free_process(struct los_process *process)
         if (!process)
                 return;
         free(process->kernel_stack_bottom);
+        free(process->context);
+        if (process->is_kernel_task)
+                return;
+
         sched_free_user_stack(process->state->address_space,
                               process->user_stack_size);
         mm_unmap_userspace(process->state->address_space);
