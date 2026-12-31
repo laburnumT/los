@@ -24,10 +24,10 @@ static void interrupt_irq_0(struct interrupt_stack_frame *frame)
 
 void timer_sleep(size_t millis)
 {
-        size_t end = LOS_TIMER + millis;
-        for (; LOS_TIMER < end;) {
+        size_t ticks = (millis * LOS_TIMER_FREQUENCY + 999) / 1000;
+        size_t end   = LOS_TIMER + ticks;
+        for (; LOS_TIMER < end;)
                 __asm__("hlt");
-        }
 }
 
 void timer_init(uint32_t frequency)
