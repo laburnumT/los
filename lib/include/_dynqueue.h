@@ -16,7 +16,7 @@ struct los_queue_header {
                 auto header = (struct los_queue_header *)(queue) - 1;          \
                 header->head <= header->tail                                   \
                     ? header->tail - header->head                              \
-                    : header->size - header->head - header->tail;              \
+                    : header->size - header->head + header->tail;              \
         })
 
 inline static struct los_queue_header *
