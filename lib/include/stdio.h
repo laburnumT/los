@@ -19,6 +19,8 @@ extern FILE *stdout;
 int fseek(FILE *stream, long int offset, int origin);
 void rewind(FILE *stream);
 
+int ungetc(int c, struct _FILE *stream);
+
 FILE *fopen(const char *restrict filename, const char *restrict mode);
 int fclose(FILE *stream);
 size_t fread(void *restrict ptr, size_t size, size_t nmemb,
