@@ -19,6 +19,10 @@ enum {
 
 extern volatile uint8_t SCHED_DO_RESCHED;
 
+struct sched_wait_queue {
+        struct los_process **queue;
+};
+
 struct los_process {
         size_t pid;
         char *name;
@@ -32,6 +36,7 @@ struct los_process {
                 LOS_P_IDLE,
                 LOS_P_NEW,
                 LOS_P_DEAD,
+                LOS_P_WAITING,
         } status;
         uint8_t can_preempt;
         enum los_sched_exit_reason exit_reason;
@@ -72,5 +77,9 @@ void idle_func(void);
 void reaper_func(void);
 
 void reap_processes(void);
+
+void sched_wait_queue_push(struct sched_wait_queue *wq,
+                           struct los_process *proc);
+void sched_wait_queue_wake_one(struct sched_wait_queue *wq);
 
 #endif

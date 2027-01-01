@@ -60,6 +60,29 @@ static void proc_destroy(struct los_process *proc)
         free(proc);
 }
 
+void sched_wait_queue_push(struct sched_wait_queue *wq,
+                           struct los_process *proc)
+{
+        if (!wq || !proc)
+                return;
+        proc->status = LOS_P_WAITING;
+        wq->queue    = los_queue_push(wq->queue, proc);
+}
+
+void sched_wait_queue_wake_one(struct sched_wait_queue *wq)
+{
+        if (!wq || !los_queue_size(wq->queue))
+                return;
+        auto proc    = los_queue_pop(wq->queue);
+        proc->status = LOS_P_RUNNING;
+
+        uint8_t int_enabled = interrupt_check_enabled();
+        interrupt_disable();
+        pqueue = los_queue_push(pqueue, proc);
+        if (int_enabled)
+                interrupt_enable();
+}
+
 void reap_processes(void)
 {
         for (;;) {
@@ -240,9 +263,21 @@ void schedule(void)
         struct los_process *process = pidle;
         for (; los_queue_size(pqueue);) {
                 process = los_queue_pop(pqueue);
-                if (process->status != LOS_P_DEAD)
+                if (process->status == LOS_P_RUNNING ||
+                    process->status == LOS_P_NEW)
                         break;
-                pdead   = los_queue_push(pdead, process);
+                switch (process->status) {
+                case LOS_P_IDLE:
+                case LOS_P_WAITING:
+                        break;
+                case LOS_P_DEAD:
+                        if (!los_queue_is_present(pdead, process))
+                                pdead = los_queue_push(pdead, process);
+                        break;
+                case LOS_P_RUNNING:
+                case LOS_P_NEW:
+                        unreachable();
+                }
                 process = pidle;
         }
 

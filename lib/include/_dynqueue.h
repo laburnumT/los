@@ -2,6 +2,7 @@
 #define LOS_LIB__DYNQUEUE_H
 
 #include <stddef.h>
+#include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -82,5 +83,21 @@ los_queue_resize_helper(struct los_queue_header *header, size_t elem_size)
                 if (q)                                                         \
                         free(q);                                               \
         } while (0)
+
+#define los_queue_is_present(queue, elem)                                      \
+        ({                                                                     \
+                auto q             = (queue);                                  \
+                auto header        = (struct los_queue_header *)q - 1;         \
+                auto e             = (elem);                                   \
+                uint8_t is_present = 0;                                        \
+                for (size_t i = header->head; i != header->tail;               \
+                     i        = (i + 1) % header->size) {                             \
+                        if (q[i] == e) {                                       \
+                                is_present = 1;                                \
+                                break;                                         \
+                        }                                                      \
+                }                                                              \
+                is_present;                                                    \
+        })
 
 #endif
