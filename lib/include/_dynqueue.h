@@ -11,13 +11,15 @@ struct los_queue_header {
         size_t head, tail, size;
 };
 
-#define los_queue_size(queue)                                                  \
-        ({                                                                     \
-                auto header = (struct los_queue_header *)(queue) - 1;          \
-                header->head <= header->tail                                   \
-                    ? header->tail - header->head                              \
-                    : header->size - header->head + header->tail;              \
-        })
+inline static size_t los_queue_size(void *queue)
+{
+        if (!queue)
+                return 0;
+        auto header = (struct los_queue_header *)queue - 1;
+        return header->head <= header->tail
+                   ? header->tail - header->head
+                   : header->size - header->head + header->tail;
+}
 
 inline static struct los_queue_header *
 los_queue_resize_helper(struct los_queue_header *header, size_t elem_size)
