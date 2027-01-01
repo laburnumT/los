@@ -42,6 +42,10 @@ static uint8_t flags_match(struct mm_header *h, enum mm_gp flags)
 {
         return h->flags == flags;
 }
+static uint8_t header_flags_match(struct mm_header *h1, struct mm_header *h2)
+{
+        return h1->flags == h2->flags;
+}
 #else
 static void set_flags(struct mm_header *h, enum mm_gp flags)
 {
@@ -52,6 +56,12 @@ static uint8_t flags_match(struct mm_header *h, enum mm_gp flags)
 {
         (void)h;
         (void)flags;
+        return 1;
+}
+static uint8_t header_flags_match(struct mm_header *h1, struct mm_header *h2)
+{
+        (void)h1;
+        (void)h2;
         return 1;
 }
 static void *mm_alloc_pages(size_t cnt, enum mm_gp attributes)
@@ -101,6 +111,7 @@ static void *_malloc(size_t size, enum mm_gp flags)
                                 h->size -= size + sizeof(*h);
                                 h       = (typeof(h))(h->memory + h->size);
                                 h->size = size;
+                                set_flags(h, flags);
                                 return h->memory;
                         }
                 }
@@ -184,7 +195,9 @@ void free(void *ptr)
              header != &free_base;
              prev = header, header = header->next) {
                 // Left insert
-                if (addr + h_size < (uintptr_t)header) {
+                if (addr + h_size < (uintptr_t)header ||
+                    (addr + h_size == (uintptr_t)header &&
+                     !header_flags_match(h, header))) {
                         prev->next = h;
                         h->next    = header;
                         return;
@@ -199,12 +212,15 @@ void free(void *ptr)
                 }
 
                 // Right join
-                if ((uintptr_t)header->memory + header->size == addr) {
+                if ((uintptr_t)header->memory + header->size == addr &&
+                    header_flags_match(h, header)) {
                         header->size += h_size;
                         // Left join
                         auto next = header->next;
-                        if ((uintptr_t)header->memory + header->size ==
-                            (uintptr_t)next) {
+                        if (next != &free_base &&
+                            (uintptr_t)header->memory + header->size ==
+                                (uintptr_t)next &&
+                            header_flags_match(header, next)) {
                                 header->size += next->size + sizeof(*next);
                                 header->next = next->next;
                         }
