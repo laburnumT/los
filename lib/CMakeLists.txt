@@ -64,3 +64,13 @@ target_link_libraries(
   lib_headers
   libc_${LOS_ARCH}
 )
+
+if (LOS_UBSAN_ENABLED)
+  target_sources(libk PRIVATE ubsan.c)
+  target_sources(libc PRIVATE ubsan.c)
+  set_source_files_properties(
+    ubsan.c
+    PROPERTIES
+    COMPILE_FLAGS "-fno-sanitize=undefined -Wno-unused-parameter"
+  )
+endif()
