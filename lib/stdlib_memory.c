@@ -20,7 +20,7 @@ struct mm_header {
         enum mm_gp flags;
 #endif
         size_t size;
-        char memory[];
+        alignas(max_align_t) char memory[];
 };
 
 static struct mm_header free_base = {
@@ -28,9 +28,12 @@ static struct mm_header free_base = {
     .size = 0,
 };
 
+static constexpr size_t HEADER_SIZE =
+    ALIGN_UP(sizeof(struct mm_header), alignof(max_align_t));
+
 static struct mm_header *get_header(void *ptr)
 {
-        return (struct mm_header *)((char *)ptr - sizeof(struct mm_header));
+        return (struct mm_header *)((char *)ptr - HEADER_SIZE);
 }
 
 #ifdef __is_libk
@@ -82,7 +85,7 @@ static void *alloc_pages(size_t cnt, enum mm_gp attributes)
 
 static uint8_t get_mem(size_t size, enum mm_gp flags)
 {
-        size += sizeof(struct mm_header);
+        size += HEADER_SIZE;
         size_t pages          = (size - 1) / 0x1000 + 1;
         size                  = pages * 0x1000;
         struct mm_header *ret = alloc_pages(pages, flags);
@@ -90,7 +93,7 @@ static uint8_t get_mem(size_t size, enum mm_gp flags)
                 return 1;
 
         set_flags(ret, flags);
-        ret->size = size - sizeof(*ret);
+        ret->size = size - HEADER_SIZE;
         free(ret->memory);
         return 0;
 }
@@ -100,6 +103,7 @@ static void *_malloc(size_t size, enum mm_gp flags)
         if (!size)
                 return nullptr;
 
+        size = ALIGN_UP(size, alignof(max_align_t));
         for (struct mm_header *h = free_base.next, *prev = &free_base;;
              prev = h, h = h->next) {
                 if (h->size >= size && flags_match(h, flags)) {
@@ -107,8 +111,8 @@ static void *_malloc(size_t size, enum mm_gp flags)
                                 prev->next = h->next;
                                 return h->memory;
                         }
-                        if (h->size >= size + sizeof(*h)) {
-                                h->size -= size + sizeof(*h);
+                        if (h->size >= size + HEADER_SIZE) {
+                                h->size -= size + HEADER_SIZE;
                                 h       = (typeof(h))(h->memory + h->size);
                                 h->size = size;
                                 set_flags(h, flags);
@@ -184,7 +188,7 @@ void free(void *ptr)
                 return;
 
         struct mm_header *h = get_header(ptr);
-        size_t h_size       = h->size + sizeof(*h);
+        size_t h_size       = h->size + HEADER_SIZE;
         uintptr_t addr      = (uintptr_t)h;
         if (free_base.next == &free_base) {
                 free_base.next = h;
@@ -207,7 +211,7 @@ void free(void *ptr)
                 if (addr + h_size == (uintptr_t)header) {
                         h->next    = header->next;
                         prev->next = h;
-                        h->size += header->size + sizeof(*header);
+                        h->size += header->size + HEADER_SIZE;
                         return;
                 }
 
@@ -221,7 +225,7 @@ void free(void *ptr)
                             (uintptr_t)header->memory + header->size ==
                                 (uintptr_t)next &&
                             header_flags_match(header, next)) {
-                                header->size += next->size + sizeof(*next);
+                                header->size += next->size + HEADER_SIZE;
                                 header->next = next->next;
                         }
                         return;

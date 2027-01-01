@@ -59,4 +59,6 @@ inline static uint8_t is_between_cyclic(size_t start, size_t end, size_t val)
         return start <= val || val <= end;
 }
 
+#define ALIGN_UP(x, a) (((x) + ((a) - 1)) & ~((a) - 1))
+
 #endif
