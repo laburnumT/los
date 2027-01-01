@@ -126,9 +126,14 @@ enum keyboard_code keyboard_controller_receive_key(void)
 {
         uint8_t code = ps2_receive_byte(1);
         if (code == PS2_KEYBOARD_COMAND_SCAN_CODE) {
-                return scan2_key_map[ps2_receive_byte(1)] + KEYBOARD_A_RELEASE;
+                code = ps2_receive_byte(1);
+                if (code >= sizeof(scan2_key_map) / sizeof(*scan2_key_map))
+                        return KEYBOARD_NONE;
+                return scan2_key_map[code] + KEYBOARD_A_RELEASE;
         }
 
+        if (code >= sizeof(scan2_key_map) / sizeof(*scan2_key_map))
+                return KEYBOARD_NONE;
         return scan2_key_map[code];
 }
 

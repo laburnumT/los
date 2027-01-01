@@ -113,6 +113,7 @@ enum keyboard_code {
         KEYBOARD_SHIFT_L_RELEASE,
         KEYBOARD_SHIFT_R_RELEASE,
         KEYBOARD_CAPS_RELEASE,
+        KEYBOARD_NONE,
 };
 
 enum keyboard_code keyboard_receive_key(void);
