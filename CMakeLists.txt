@@ -50,6 +50,9 @@ if("${CMAKE_BUILD_TYPE}" STREQUAL "OPTIMISED")
   add_compile_options(-O2)
 else()
   set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+  add_compile_options(-Og)
+  add_compile_options(-fsanitize=undefined)
+  set(LOS_UBSAN_ENABLED ON)
 endif()
 
 project(
