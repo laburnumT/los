@@ -143,6 +143,9 @@ void *malloc(size_t size)
 
 void *calloc(size_t nmemb, size_t size)
 {
+        if (!nmemb || !size || SIZE_MAX / size < nmemb)
+                return nullptr;
+
         void *ret = malloc(nmemb * size);
         if (ret)
                 memset(ret, 0, nmemb * size);
