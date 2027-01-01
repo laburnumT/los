@@ -580,11 +580,14 @@ enum vfs_err vfs_file_create(struct vfs_node *root, const char *path,
         if (err)
                 return err;
 
-        struct vfs_file *file = malloc(sizeof(*file));
-        if (!file)
-                return VFS_ERR_NO_MEMORY;
-
         vfs_node_ref(node);
+
+        struct vfs_file *file = malloc(sizeof(*file));
+        if (!file) {
+                vfs_node_unref(node);
+                return VFS_ERR_NO_MEMORY;
+        }
+
         file->node   = node;
         file->offset = 0;
         file->append = append;
@@ -628,11 +631,15 @@ enum vfs_err vfs_dir_create(struct vfs_node *root, const char *path,
         if (err)
                 return err;
 
-        struct vfs_dir *dir = malloc(sizeof(*dir));
-        if (!dir)
-                return VFS_ERR_NO_MEMORY;
+        vfs_node_ref(node);
 
-        dir->node = vfs_node_ref(node);
+        struct vfs_dir *dir = malloc(sizeof(*dir));
+        if (!dir) {
+                vfs_node_unref(node);
+                return VFS_ERR_NO_MEMORY;
+        }
+
+        dir->node = node;
         dir->idx  = 0;
         atomic_init(&dir->ref_cnt, 1);
 
