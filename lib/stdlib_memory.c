@@ -160,7 +160,7 @@ static void *_realloc(void *ptr, size_t size, enum mm_gp flags)
 
         struct mm_header *h = get_header(ptr);
         if (h->size >= size)
-                return nullptr;
+                return ptr;
 
         void *new_ptr = _malloc(size, flags);
         if (!new_ptr)
