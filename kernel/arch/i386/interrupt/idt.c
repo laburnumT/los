@@ -73,7 +73,7 @@ void idt_init(void)
         }
 
         // Disable all interrupts
-        for (uint16_t i = 0; i < (uint16_t)(256 - PIC_OFFSET); ++i)
+        for (uint16_t i = 0; i < 16; ++i)
                 pic_set_mask(i);
 
         idt_set(sizeof(idt) - 1, (uintptr_t)idt);
